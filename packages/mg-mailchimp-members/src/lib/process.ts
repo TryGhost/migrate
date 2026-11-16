@@ -200,7 +200,8 @@ const process = async ({pathToCsv, pathToZip, addLabel, segments, includeUnsubsc
             let pro = await processData({
                 csvContent: entry.data,
                 segments,
-                includeUnsubscribed: false
+                addLabel,
+                includeUnsubscribed
             });
 
             newObj.push(...pro);
