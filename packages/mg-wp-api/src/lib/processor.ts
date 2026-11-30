@@ -1209,11 +1209,13 @@ const processContent = async ({
         const videoID = getYouTubeID(videoUrl);
         const figcaptionEl = el.querySelector('figcaption');
         const videoCaption = figcaptionEl ? figcaptionEl.textContent.trim() : false;
+        const aspectMatch = (el.getAttribute('class') ?? '').match(/\bwp-embed-aspect-(\d+)-(\d+)\b/);
+        const [width, height] = aspectMatch ? [Number(aspectMatch[1]) * 10, Number(aspectMatch[2]) * 10] : [160, 90];
 
         if (videoUrl && videoID && videoID.length) {
             replaceWith(
                 el,
-                `<figure class="kg-card kg-embed-card"><iframe width="160" height="90"
+                `<figure class="kg-card kg-embed-card"><iframe width="${width}" height="${height}"
             src="https://www.youtube.com/embed/${escapeHTML(videoID)}?feature=oembed" frameborder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowfullscreen=""></iframe>${videoCaption ? `<figcaption>${escapeHTML(videoCaption)}</figcaption>` : ''}</figure>`

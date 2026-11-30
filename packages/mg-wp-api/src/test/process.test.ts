@@ -895,7 +895,25 @@ https://www.youtube.com/shorts/aBcD3fGh1jK
 
         const processed = await processor.processContent({html});
 
-        assert.ok(processed.includes('src="https://www.youtube.com/embed/aBcD3fGh1jK?feature=oembed"'));
+        assert.ok(
+            processed.includes(
+                '<iframe width="90" height="160" src="https://www.youtube.com/embed/aBcD3fGh1jK?feature=oembed"'
+            )
+        );
+    });
+
+    it('Sizes YouTube embeds from the wp-embed-aspect class', async function () {
+        const embed = (aspectClass: string) =>
+            `<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube ${aspectClass}"><div class="wp-block-embed__wrapper">https://www.youtube.com/watch?v=aBcD3fGh1jK</div></figure>`;
+
+        const wide = await processor.processContent({html: embed('wp-embed-aspect-15-10 wp-has-aspect-ratio')});
+        assert.ok(wide.includes('<iframe width="150" height="100" '));
+
+        const tall = await processor.processContent({html: embed('wp-embed-aspect-7-18 wp-has-aspect-ratio')});
+        assert.ok(tall.includes('<iframe width="70" height="180" '));
+
+        const noAspect = await processor.processContent({html: embed('')});
+        assert.ok(noAspect.includes('<iframe width="160" height="90" '));
     });
 
     it('Can convert YouTube embeds from iframe src', async function () {
