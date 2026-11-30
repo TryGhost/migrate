@@ -15,6 +15,18 @@ describe('getYouTubeID', function () {
         assert.equal(getYouTubeID('https://www.youtube.com/embed/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
     });
 
+    it('extracts ID from shorts URL', function () {
+        assert.equal(getYouTubeID('https://www.youtube.com/shorts/aBcD3fGh1jK'), 'aBcD3fGh1jK');
+    });
+
+    it('extracts ID from shorts URL surrounded by whitespace', function () {
+        assert.equal(getYouTubeID('\nhttps://www.youtube.com/shorts/aBcD3fGh1jK\n'), 'aBcD3fGh1jK');
+    });
+
+    it('extracts ID from live URL', function () {
+        assert.equal(getYouTubeID('https://www.youtube.com/live/aBcD3fGh1jK?si=xyz'), 'aBcD3fGh1jK');
+    });
+
     it('extracts ID from /v/ URL', function () {
         assert.equal(getYouTubeID('https://www.youtube.com/v/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
     });

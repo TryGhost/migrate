@@ -952,6 +952,21 @@ Lorem Ipsum`;
         );
     });
 
+    it('Converts YouTube Shorts line to embed', async function () {
+        const html = `Hello world
+https://www.youtube.com/shorts/aBcD3fGh1jK
+Lorem Ipsum`;
+
+        const processed = await process.preProcessContent({html});
+
+        assert.deepEqual(
+            processed,
+            'Hello world\n' +
+                '<iframe loading="lazy" title width="160" height="9" src="https://www.youtube.com/embed/aBcD3fGh1jK?feature=oembed" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>\n' +
+                'Lorem Ipsum'
+        );
+    });
+
     it('Does not convert YouTube line to embed if line has other text', async function () {
         const html = `Hello world
 Watch https://www.youtube.com/watch?v=ABCD1234xYz this
