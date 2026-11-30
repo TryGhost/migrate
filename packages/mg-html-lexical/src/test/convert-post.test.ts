@@ -326,7 +326,16 @@ describe('HTML handling', function () {
                     alt: 'Hello',
                     caption: '',
                     cardWidth: 'regular',
-                    href: ''
+                    href: '',
+                    visibility: {
+                        email: {
+                            memberSegment: 'status:free,status:-free'
+                        },
+                        web: {
+                            memberSegment: 'status:free,status:-free',
+                            nonMember: true
+                        }
+                    }
                 },
                 {
                     children: [
