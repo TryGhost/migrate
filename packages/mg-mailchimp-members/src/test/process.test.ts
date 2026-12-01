@@ -1,5 +1,6 @@
 import {URL} from 'node:url';
-import {readdirSync, unlink} from 'node:fs';
+import {mkdtempSync, readdirSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {describe, it, before, after} from 'node:test';
@@ -10,7 +11,8 @@ import {processData} from '../lib/process.js';
 const __dirname = new URL('.', import.meta.url).pathname;
 const fixturesPath = join(__dirname, '../../src/test/fixtures');
 const inputPath = fixturesPath;
-const inputZipPath = join(fixturesPath, 'export.zip');
+const zipDir = mkdtempSync(join(tmpdir(), 'mg-mailchimp-members-'));
+const inputZipPath = join(zipDir, 'export.zip');
 
 describe('Mailchimp Members CSV', () => {
     it('Can parse single CSV', async () => {
@@ -177,26 +179,22 @@ describe('Mailchimp Members CSV', () => {
 
 describe('Mailchimp Members ZIP', () => {
     before(function () {
-        // Zip the fixture files without going through a shell: list the entries
-        // explicitly (excluding dotfiles, to match shell `*` glob behaviour) and
-        // pass them as an arguments array so no path is interpolated into a command.
-        const filesToZip = readdirSync(inputPath).filter(name => !name.startsWith('.'));
+        // Zip the CSV fixtures without going through a shell: list the entries
+        // explicitly and pass them as an arguments array so no path is
+        // interpolated into a command.
+        const filesToZip = readdirSync(inputPath).filter(name => name.endsWith('.csv'));
         execFileSync('zip', ['-r', inputZipPath, ...filesToZip], {
             cwd: inputPath
         });
     });
 
     after(function () {
-        unlink(inputZipPath, err => {
-            if (err) {
-                throw err;
-            }
-        });
+        rmSync(zipDir, {recursive: true, force: true});
     });
 
     it('Can parse single ZIP', async () => {
         const cleanedProcessed = await processCsv({
-            pathToZip: join(fixturesPath, 'export.zip')
+            pathToZip: inputZipPath
         });
 
         assert.equal(cleanedProcessed.length, 10);
