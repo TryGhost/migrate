@@ -1209,7 +1209,7 @@ const processContent = async ({
         const videoID = getYouTubeID(videoUrl);
         const figcaptionEl = el.querySelector('figcaption');
         const videoCaption = figcaptionEl ? figcaptionEl.textContent.trim() : false;
-        const aspectMatch = (el.getAttribute('class') ?? '').match(/\bwp-embed-aspect-(\d+)-(\d+)\b/);
+        const aspectMatch = el.className.match(/\bwp-embed-aspect-(\d+)-(\d+)\b/);
         const [width, height] = aspectMatch ? [Number(aspectMatch[1]) * 10, Number(aspectMatch[2]) * 10] : [160, 90];
 
         if (videoUrl && videoID && videoID.length) {
