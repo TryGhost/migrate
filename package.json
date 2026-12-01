@@ -32,10 +32,10 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@nx/js": "24.0.6",
+    "@nx/js": "24.1.0",
     "@types/node": "catalog:",
     "knip": "6.49.0",
-    "nx": "24.0.6",
+    "nx": "24.1.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "tsx": "4.23.15",
