@@ -45,5 +45,3 @@ allowBuilds:
   esbuild: true
   nx: true
   sharp: true
-patchedDependencies:
-  nx@24.0.6: patches/nx@24.0.6.patch
