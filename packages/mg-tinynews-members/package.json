@@ -10,6 +10,9 @@
   "license": "MIT",
   "main": "index.js",
   "type": "module",
+  "engines": {
+    "node": ">=26.14.0"
+  },
   "scripts": {
     "dev": "echo \"Implement me!\"",
     "test": "TZ=utc node --test 'test/**/*.test.js'"
