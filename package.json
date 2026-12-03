@@ -7,7 +7,7 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=22.21.1"
+    "node": ">=26.14.0"
   },
   "scripts": {
     "dev": "NODE_ENV=development NODE_OPTIONS='--import tsx --conditions=source' ./packages/migrate/bin/cli.js",
