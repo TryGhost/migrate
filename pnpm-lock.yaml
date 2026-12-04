@@ -193,11 +193,11 @@ catalogs:
       specifier: 3.4.8
       version: 3.4.8
     '@tryghost/kg-default-cards':
-      specifier: 10.3.11
-      version: 10.3.11
+      specifier: 10.3.12
+      version: 10.3.12
     '@tryghost/kg-html-to-lexical':
-      specifier: 1.4.6
-      version: 1.4.6
+      specifier: 1.4.7
+      version: 1.4.7
     '@tryghost/pretty-cli':
       specifier: 3.4.4
       version: 3.4.4
@@ -754,7 +754,7 @@ importers:
         version: 3.4.8
       '@tryghost/kg-html-to-lexical':
         specifier: 'catalog:'
-        version: 1.4.6(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))
+        version: 1.4.7(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))
     devDependencies:
       '@tryghost/listr-smart-renderer':
         specifier: workspace:*
@@ -1165,7 +1165,7 @@ importers:
     dependencies:
       '@tryghost/kg-default-cards':
         specifier: 'catalog:'
-        version: 10.3.11(supports-color@7.2.0)
+        version: 10.3.12(supports-color@7.2.0)
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
@@ -1221,7 +1221,7 @@ importers:
     dependencies:
       '@tryghost/kg-default-cards':
         specifier: 'catalog:'
-        version: 10.3.11(supports-color@7.2.0)
+        version: 10.3.12(supports-color@7.2.0)
       '@tryghost/mg-context':
         specifier: workspace:*
         version: link:../mg-context
@@ -4059,28 +4059,28 @@ packages:
   '@tryghost/image-transform@1.4.19':
     resolution: {integrity: sha512-5n14MnrfviTZ0TV9mVQbNZquT+cgvMKJ+iW8o0BxOXMITy6FjJH7vbCvYZGlkaV0S6XaHeI4lU6SkrDXKWHiCQ==}
 
-  '@tryghost/kg-clean-basic-html@4.3.10':
-    resolution: {integrity: sha512-WgV7skLw+mMqXlP8ATIRlEFfgmQD2Qx7nLlfdvMe0JEca9G6NbjBEmKwa+fv5qyADeD/72Yqnl5lNttB43DjYA==}
-    engines: {node: ^22.13.1 || ^24.0.0}
+  '@tryghost/kg-clean-basic-html@4.3.11':
+    resolution: {integrity: sha512-iSCP7+f88kwlK+JVMWnWVOctCmrm8yLIwgJHUn1OcEptljyObpCM4KF8Cs9/nhem9c+QXCaGoJdxa6a+C5cXWg==}
+    engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
-  '@tryghost/kg-default-cards@10.3.11':
-    resolution: {integrity: sha512-Cr2sKpOmNBF+2mamveCLsU9Ckng9qB6USjGMdG3L3X6jKvDRa1NsD0j2ru8lx8sV/idA7S8PDN0+2EvepNx+Mw==}
-    engines: {node: ^22.13.1 || ^24.0.0}
+  '@tryghost/kg-default-cards@10.3.12':
+    resolution: {integrity: sha512-PJUOr4dU/ZO1eVLFVy5Lq9DJ01xeHAvOgTjUhBlKV4QRS96FkSwAaN2f31zvPWgk2XviA/fnzpwbbwtzXNWq9Q==}
+    engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
-  '@tryghost/kg-default-nodes@2.4.0':
-    resolution: {integrity: sha512-jRwHyfmSiLPGFDXlhccYf+UXh0+5sIscj7K30+nSg7XgEOBInqTpiE+huQQM8UEOonohR/6p4rJ4/wRQxuHrAg==}
-    engines: {node: ^22.22.2 || ^24.15.0}
+  '@tryghost/kg-default-nodes@2.4.2':
+    resolution: {integrity: sha512-lsWKm9u/DANK/ERDp9ppIQhCs7eyFUi6fy73+VXgA6WLjDMetLI5j7LDgHNHS8dnHq/TzpPEu/NXJx7WFlxBpg==}
+    engines: {node: ^22.22.2 || ^24.15.0 || ^26.13.0}
 
   '@tryghost/kg-default-transforms@1.3.11':
     resolution: {integrity: sha512-uvhJM6Gc4X6Y6bSQ5ED3azKjAw5tHYNDzG/y4X8MJ9TUb7sI5XgKeUDsfGiVQqyH1EWmjQNu6/xeuIPDzrjIng==}
 
-  '@tryghost/kg-html-to-lexical@1.4.6':
-    resolution: {integrity: sha512-C79RXXL7SOTyx7KA6OEeIguAZPhNYUocI2K/T1ADIhVIE329i6/Z3EZCIPf6OWDyJY7u1zSV48Sjz0c+yWnf2w==}
-    engines: {node: ^22.22.2 || ^24.15.0}
+  '@tryghost/kg-html-to-lexical@1.4.7':
+    resolution: {integrity: sha512-pjASrd2Y7btUhReKMFlwCwsY86vNps5fRWJR3mAcRfPTeGMtYaMkzinQ8J9U/pDWqk7TvAc8LPK7L4pixduWoQ==}
+    engines: {node: ^22.22.2 || ^24.15.0 || ^26.13.0}
 
-  '@tryghost/kg-markdown-html-renderer@7.2.12':
-    resolution: {integrity: sha512-p9tMeUYUT02T5VfERoxq6tqdd40y0k/ag5GtW11zFfJk941PBKtnnl6mo5ef9tXwiPrceqg6R/bp1zUA7pM+9Q==}
-    engines: {node: ^22.13.1 || ^24.0.0}
+  '@tryghost/kg-markdown-html-renderer@7.2.13':
+    resolution: {integrity: sha512-Q/3txqgmkT04igCasem+ZcJad2X+DQwNUlhHWJvQpBmH0+lFFbKrynnwNsw89xRfRTpyR1DYDboMFrfGWgv4IQ==}
+    engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
   '@tryghost/kg-utils@1.1.10':
     resolution: {integrity: sha512-/Z53JXt5xpgveNDhrKhrYWtuFXoen8eKNMlOBDedt5QIsApbGw7CxRK1ajMEX8ACZ0YiYTjgaDlIRLEn5Svv/Q==}
@@ -9160,11 +9160,11 @@ snapshots:
       - '@types/node'
       - supports-color
 
-  '@tryghost/kg-clean-basic-html@4.3.10': {}
+  '@tryghost/kg-clean-basic-html@4.3.11': {}
 
-  '@tryghost/kg-default-cards@10.3.11(supports-color@7.2.0)':
+  '@tryghost/kg-default-cards@10.3.12(supports-color@7.2.0)':
     dependencies:
-      '@tryghost/kg-markdown-html-renderer': 7.2.12
+      '@tryghost/kg-markdown-html-renderer': 7.2.13
       '@tryghost/kg-utils': 1.1.10
       '@tryghost/string': 0.3.9
       '@tryghost/url-utils': 5.5.0(supports-color@7.2.0)
@@ -9174,15 +9174,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@tryghost/kg-default-nodes@2.4.0':
+  '@tryghost/kg-default-nodes@2.4.2':
     dependencies:
       '@lexical/clipboard': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
       '@lexical/selection': 0.13.1(lexical@0.13.1)
       '@lexical/utils': 0.13.1(lexical@0.13.1)
       '@tryghost/color-utils': 0.2.24
-      '@tryghost/kg-clean-basic-html': 4.3.10
-      '@tryghost/kg-markdown-html-renderer': 7.2.12
+      '@tryghost/kg-clean-basic-html': 4.3.11
+      '@tryghost/kg-markdown-html-renderer': 7.2.13
       clsx: 2.1.1
       entities: 4.5.0
       lexical: 0.13.1
@@ -9194,13 +9194,13 @@ snapshots:
       '@lexical/list': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
       '@lexical/utils': 0.13.1(lexical@0.13.1)
-      '@tryghost/kg-default-nodes': 2.4.0
+      '@tryghost/kg-default-nodes': 2.4.2
       lexical: 0.13.1
     transitivePeerDependencies:
       - '@lexical/clipboard'
       - '@lexical/selection'
 
-  '@tryghost/kg-html-to-lexical@1.4.6(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))':
+  '@tryghost/kg-html-to-lexical@1.4.7(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))':
     dependencies:
       '@lexical/clipboard': 0.13.1(lexical@0.13.1)
       '@lexical/headless': 0.13.1(lexical@0.13.1)
@@ -9208,7 +9208,7 @@ snapshots:
       '@lexical/link': 0.13.1(lexical@0.13.1)
       '@lexical/list': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
-      '@tryghost/kg-default-nodes': 2.4.0
+      '@tryghost/kg-default-nodes': 2.4.2
       '@tryghost/kg-default-transforms': 1.3.11(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))
       jsdom: 30.0.1
       lexical: 0.13.1
@@ -9218,7 +9218,7 @@ snapshots:
       - '@noble/hashes'
       - canvas
 
-  '@tryghost/kg-markdown-html-renderer@7.2.12':
+  '@tryghost/kg-markdown-html-renderer@7.2.13':
     dependencies:
       '@tryghost/kg-utils': 1.1.10
       markdown-it: 14.3.3
