@@ -34,7 +34,7 @@
   "devDependencies": {
     "@nx/js": "24.1.0",
     "@types/node": "catalog:",
-    "knip": "6.50.0",
+    "knip": "6.51.0",
     "nx": "24.1.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
