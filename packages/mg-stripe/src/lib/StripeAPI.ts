@@ -18,7 +18,7 @@ export class StripeAPI {
     constructor({apiKey}: {apiKey: string}) {
         this.#apiKey = apiKey;
         this.#client = new Stripe(apiKey, {
-            apiVersion: '2026-10-28.endive',
+            apiVersion: '2026-11-18.endive',
             telemetry: false
         });
         this.mode = apiKey.includes('_test_') ? 'test' : 'live';
