@@ -9,9 +9,6 @@
   "author": "Ghost Foundation",
   "license": "MIT",
   "type": "module",
-  "engines": {
-    "node": ">=26.14.0"
-  },
   "bin": {
     "migrate": "./bin/cli.js"
   },
