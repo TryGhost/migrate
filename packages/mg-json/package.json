@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-json",
-  "version": "0.23.7",
+  "version": "0.23.8",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TryGhost/migrate.git",
