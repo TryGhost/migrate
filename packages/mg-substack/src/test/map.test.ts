@@ -283,6 +283,40 @@ describe('Mapping a Substack export', function () {
         );
     });
 
+    it('finds post HTML files named with an underscore after the ID', async function () {
+        await withExport(
+            async context => {
+                const posts = await mapped(context);
+                assert.deepEqual(
+                    posts.map(post => [post.get('slug'), post.get('html')]),
+                    [
+                        ['underscore', '<p>Underscore</p>'],
+                        ['dotted', '<p>Dotted</p>']
+                    ]
+                );
+            },
+            {
+                'posts.csv': 'post_id\n8.underscore\n9.dotted\n',
+                'posts/8_underscore.html': '<p>Underscore</p>',
+                'posts/9.dotted.html': '<p>Dotted</p>'
+            }
+        );
+    });
+
+    it('prefers the dotted HTML file name when both forms are in the export', async function () {
+        await withExport(
+            async context => {
+                const [post] = await mapped(context);
+                assert.equal(post.get('html'), '<p>Dotted</p>');
+            },
+            {
+                'posts.csv': 'post_id\n10.both\n',
+                'posts/10_both.html': '<p>Underscore</p>',
+                'posts/10.both.html': '<p>Dotted</p>'
+            }
+        );
+    });
+
     it('requires completed source data and a site URL', async function () {
         const context = await memoryContext();
         try {
@@ -396,6 +430,18 @@ describe('Applying scraped data to a mapped post', function () {
             post = await scrapeInto(context, {podcast_audio_src: 'https://api.substack.com/audio.mp3'});
             assert.match(post.get('html'), /^<div class="kg-card kg-audio-card">.*audio\.mp3/);
             assert.equal(post.get('feature_image'), image);
+        }, files);
+    });
+
+    it('converts the HTML again from a post file named with an underscore after the ID', async function () {
+        const files = await fixtureFiles();
+        delete files['posts/123401.plain-text.html'];
+        files['posts/123401_plain-text.html'] = '<figure><img src="https://example.com/a.jpg"></figure><p>Body</p>';
+        await withExport(async context => {
+            await map({url: SITE}, context);
+            const post = await scrapeInto(context, {og_image: 'https://example.com/og.jpg'});
+            assert.equal(post.get('feature_image'), 'https://example.com/og.jpg');
+            assert.match(post.get('html'), /^<figure><img src="https:\/\/example\.com\/a\.jpg"/);
         }, files);
     });
 });
