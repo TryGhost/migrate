@@ -203,6 +203,11 @@ function emailAuthor(state: MappingState, email: string, site: string): AuthorCo
     return entity;
 }
 
+/** The stored HTML file for a post. Older exports name it `<id>.<slug>.html`; newer ones `<id>_<slug>.html`. */
+function postHtml(context: MigrateContext, key: string) {
+    return context.sources.get('html', `${key}.html`) ?? context.sources.get('html', `${key.replace('.', '_')}.html`);
+}
+
 /**
  * Rebuild posts, pages, tags and authors from the stored `posts.csv` rows and their HTML files. Every filter and
  * content option applies here, so changing one needs no new read of the export. Records with an invalid date or
@@ -245,7 +250,7 @@ export async function map(
             if (!record.key) {
                 throw new RecordDataError('Row has no post_id');
             }
-            const source = context.sources.get('html', `${record.key}.html`);
+            const source = postHtml(context, record.key);
             if (!source) {
                 throw new RecordDataError('No HTML file in the export for this post');
             }
@@ -328,7 +333,7 @@ export function applyScrapedData(
     }
     if (scraped.og_image || scraped.podcast_audio_src) {
         const row: SubstackRow = JSON.parse(context.sources.get('post', post.lookupKey!)!.content);
-        const html = context.sources.get('html', `${post.lookupKey}.html`)!.content;
+        const html = postHtml(context, post.lookupKey!)!.content;
         for (const [field, value] of Object.entries(renderContent(row, html, resolved, scraped))) {
             post.set(field, value);
         }

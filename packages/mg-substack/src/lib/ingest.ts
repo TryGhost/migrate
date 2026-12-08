@@ -2,7 +2,7 @@ import {basename} from 'node:path';
 import fsUtils from '@tryghost/mg-fs-utils';
 import type {MigrateContext, SourceRecordInput} from '@tryghost/mg-context';
 
-// A Substack export holds `posts.csv` and `posts/<id>.<slug>.html`, optionally inside one top-level directory.
+// A Substack export holds `posts.csv` and `posts/<id>.<slug>.html` (or `posts/<id>_<slug>.html`), optionally inside one top-level directory.
 const isPostsCsv = (name: string) => name === 'posts.csv' || name.endsWith('/posts.csv');
 const isPostHtml = (name: string) => /^posts\/.*\.html$/.test(name) || /\/posts\/.*\.html$/.test(name);
 const isContent = (entry: {name: string; isDirectory: boolean}) =>
