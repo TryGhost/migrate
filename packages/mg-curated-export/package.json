@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-curated-export",
-  "version": "0.14.8",
+  "version": "0.14.9",
   "description": "Migrate content from a Curated export to Ghost",
   "repository": {
     "type": "git",
