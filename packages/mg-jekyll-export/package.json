@@ -47,7 +47,7 @@
     "@tryghost/mg-ghost-authors": "workspace:*",
     "@tryghost/mg-utils": "workspace:*",
     "@tryghost/string": "catalog:",
-    "js-yaml": "5.5.0",
+    "js-yaml": "5.5.1",
     "markdown-it": "catalog:"
   }
 }
