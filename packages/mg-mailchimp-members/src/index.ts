@@ -6,6 +6,7 @@ export default async (args: any) => {
         pathToCsv: args.pathToCsv,
         pathToZip: args.pathToZip,
         addLabel: args.addLabel,
+        segments: args.segments,
         includeUnsubscribed: args.includeUnsubscribed
     });
     return result;

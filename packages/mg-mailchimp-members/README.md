@@ -45,6 +45,10 @@ It's possible to pass more options, in order to achieve a better migration file 
 - **`--addLabel`**
     - Label to add to all members
     - string - default: `null`
+- **`--segments`**
+    - Comma-separated list of column names to read segments/groups from, e.g. `--segments 'Interests, Lorem Ipsum, Dolor Simet'`
+    - If a member has a value in one of these columns, it's added as a label. Comma-separated values become one label each (escaped commas, `\,`, don't split the label, but the comma is dropped as Ghost splits labels on every comma when importing). If the value is only `yes`, `true`, `1` or `x`, the column name is used as the label. Empty, `no`, `false` and `0` values are ignored
+    - array - default: `null`
 - **`--includeUnsubscribed`** 
     - Include unsubscribed members in the migration, but set to not receive emails
     - bool - default: `false`

@@ -37,6 +37,12 @@ const options = [
         desc: 'Label to add to all members'
     },
     {
+        type: 'array',
+        flags: '--segments',
+        defaultValue: null,
+        desc: 'Column names to read segments/groups from. Members with a value in these columns get it added as a label'
+    },
+    {
         type: 'boolean',
         flags: '--includeUnsubscribed',
         defaultValue: true,

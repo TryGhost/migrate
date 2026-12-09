@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {describe, it, before, after} from 'node:test';
 import {join} from 'node:path';
 import processCsv from '../index.js';
-import {processData} from '../lib/process.js';
+import {processData, normalizeSegments} from '../lib/process.js';
 
 const __dirname = new URL('.', import.meta.url).pathname;
 const fixturesPath = join(__dirname, '../../src/test/fixtures');
@@ -174,6 +174,104 @@ describe('Mailchimp Members CSV', () => {
         assert.equal(cleanedProcessed.length, 1);
         assert.equal(cleanedProcessed[0].email, 'c1@example.com');
         assert.equal(cleanedProcessed[0].created_at, '2018-02-05T19:28:22.000Z');
+    });
+});
+
+describe('Mailchimp Members segments', () => {
+    const csvContent = `Email,Interests,Lorem Ipsum,Dolor Simet,TAGS
+a@example.com,"Daily Brief, Weekly Digest",Yes,,
+b@example.com,,no,Dolor Simet,VIP
+c@example.com,,,,
+d@example.com,Weekly Digest,1,"Weekly Digest, Dolor Simet",`;
+
+    it('Normalizes segment column names', () => {
+        assert.deepEqual(normalizeSegments(null), []);
+        assert.deepEqual(normalizeSegments(undefined), []);
+        assert.deepEqual(normalizeSegments('Interests, Lorem Ipsum'), ['Interests', 'Lorem Ipsum']);
+        assert.deepEqual(normalizeSegments(['Interests', ' "Lorem Ipsum",Dolor Simet ', '']), [
+            'Interests',
+            'Lorem Ipsum',
+            'Dolor Simet'
+        ]);
+    });
+
+    it('Adds segment column values as labels', async () => {
+        const processed = await processData({
+            csvContent,
+            segments: ['Interests', 'Lorem Ipsum', 'Dolor Simet'],
+            includeUnsubscribed: false
+        });
+
+        assert.equal(processed.length, 4);
+
+        // Comma-separated values become individual labels, and "Yes" uses the column name
+        assert.deepEqual(processed[0].labels, ['Daily Brief', 'Weekly Digest', 'Lorem Ipsum']);
+
+        // "no" is ignored, and segment labels are added after tags
+        assert.deepEqual(processed[1].labels, ['VIP', 'Dolor Simet']);
+
+        // No values, no labels
+        assert.deepEqual(processed[2].labels, []);
+
+        // Labels are not duplicated
+        assert.deepEqual(processed[3].labels, ['Weekly Digest', 'Lorem Ipsum', 'Dolor Simet']);
+    });
+
+    it('Drops escaped commas in segment labels', async () => {
+        const escapedCsv = [
+            'Email,Interests',
+            'a@example.com,"Dolor: Notes from Lorem\\, Ipsum\\, and Simet"',
+            'b@example.com,"Lorem Ipsum, Dolor: Notes from Lorem\\, Ipsum\\, and Simet"'
+        ].join('\n');
+
+        const processed = await processData({
+            csvContent: escapedCsv,
+            segments: ['Interests'],
+            includeUnsubscribed: false
+        });
+
+        assert.deepEqual(processed[0].labels, ['Dolor: Notes from Lorem Ipsum and Simet']);
+        assert.deepEqual(processed[1].labels, ['Lorem Ipsum', 'Dolor: Notes from Lorem Ipsum and Simet']);
+    });
+
+    it('Accepts segments as a comma-separated string', async () => {
+        const processed = await processData({
+            csvContent,
+            segments: 'Interests, Dolor Simet',
+            includeUnsubscribed: false
+        });
+
+        assert.deepEqual(processed[0].labels, ['Daily Brief', 'Weekly Digest']);
+        assert.deepEqual(processed[1].labels, ['VIP', 'Dolor Simet']);
+    });
+
+    it('Ignores segment columns that do not exist', async () => {
+        const processed = await processData({
+            csvContent,
+            segments: ['Not A Column'],
+            includeUnsubscribed: false
+        });
+
+        assert.deepEqual(processed[0].labels, []);
+    });
+
+    it('Does not add segment labels unless asked', async () => {
+        const processed = await processData({
+            csvContent,
+            includeUnsubscribed: false
+        });
+
+        assert.deepEqual(processed[0].labels, []);
+        assert.deepEqual(processed[1].labels, ['VIP']);
+    });
+
+    it('Passes segments through the main entry point', async () => {
+        const processed = await processCsv({
+            pathToCsv: join(fixturesPath, 'subscribed.csv'),
+            segments: ['First Name']
+        });
+
+        assert.ok(processed[4].labels.includes('Dolor'));
     });
 });
 

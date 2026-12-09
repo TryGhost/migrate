@@ -32,6 +32,7 @@ const getTaskRunner = options => {
                         pathToCsv: options.pathToCsv,
                         pathToZip: options.pathToZip,
                         addLabel: options.addLabel,
+                        segments: options.segments,
                         includeUnsubscribed: options.includeUnsubscribed
                     });
                     await ctx.fileCache.writeTmpFile(ctx.result, 'csv-members-data.json', true);

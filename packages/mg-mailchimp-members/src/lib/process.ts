@@ -15,6 +15,7 @@ type processDataOptions = {
     pathToCsv?: string;
     csvContent?: string;
     addLabel?: string | null;
+    segments?: string | string[] | null;
     includeUnsubscribed: boolean;
 };
 
@@ -22,6 +23,7 @@ type processOptions = {
     pathToCsv?: string | string[];
     pathToZip?: string;
     addLabel?: string | null;
+    segments?: string | string[] | null;
     includeUnsubscribed?: boolean;
 };
 
@@ -44,8 +46,59 @@ const emailFields = ['Email', 'email', 'Email Address', 'Deine E-Mail Adresse'];
 const firstNameFields = ['First Name'];
 const lastNameFields = ['Last Name'];
 
-const processData = async ({pathToCsv, csvContent, addLabel, includeUnsubscribed = false}: processDataOptions) => {
+const truthyValues = ['yes', 'y', 'true', '1', 'x'];
+const falsyValues = ['no', 'n', 'false', '0'];
+
+// Accepts `['A', 'B']`, `'A, B'`, or a mix of both, and returns a clean list of column names
+const normalizeSegments = (segments?: string | string[] | null): string[] => {
+    if (!segments) {
+        return [];
+    }
+
+    const list = Array.isArray(segments) ? segments : [segments];
+
+    return list
+        .flatMap(item => item.replace(/"/g, '').split(','))
+        .map(item => item.trim())
+        .filter(item => item);
+};
+
+// Get the labels a member should have for the given segment column.
+// - Empty or "no"-like values add nothing
+// - "yes"-like values add the column name
+// - Anything else is treated as a comma-separated list of labels (how Mailchimp exports groups)
+//   Commas that are part of a label are escaped as `\,` in the export. Those don't split the label, but
+//   the comma is dropped, as Ghost splits the labels column on every comma when importing
+const segmentLabels = (columnName: string, value: unknown): string[] => {
+    if (typeof value !== 'string') {
+        return [];
+    }
+
+    const cleaned = value.replace(/"/g, '').trim();
+
+    if (!cleaned || falsyValues.includes(cleaned.toLowerCase())) {
+        return [];
+    }
+
+    if (truthyValues.includes(cleaned.toLowerCase())) {
+        return [columnName];
+    }
+
+    return cleaned
+        .split(/(?<!\\),/)
+        .map(item => item.replace(/\\,/g, '').trim())
+        .filter(item => item);
+};
+
+const processData = async ({
+    pathToCsv,
+    csvContent,
+    addLabel,
+    segments,
+    includeUnsubscribed = false
+}: processDataOptions) => {
     const csvData = csvContent ? await fsUtils.csv.parseString(csvContent) : await fsUtils.csv.parseCSV(pathToCsv);
+    const segmentColumns = normalizeSegments(segments);
 
     let theMembers: memberObject[] = [];
 
@@ -100,6 +153,14 @@ const processData = async ({pathToCsv, csvContent, addLabel, includeUnsubscribed
             });
         }
 
+        for (const columnName of segmentColumns) {
+            for (const label of segmentLabels(columnName, member[columnName])) {
+                if (!newMember.labels.includes(label)) {
+                    newMember.labels.push(label);
+                }
+            }
+        }
+
         if (member?.CONFIRM_TIME) {
             newMember.created_at = new Date(member.CONFIRM_TIME).toISOString();
         } else if (member?.OPTIN_TIME) {
@@ -120,7 +181,7 @@ const processData = async ({pathToCsv, csvContent, addLabel, includeUnsubscribed
     return theMembers;
 };
 
-const process = async ({pathToCsv, pathToZip, addLabel, includeUnsubscribed = false}: processOptions) => {
+const process = async ({pathToCsv, pathToZip, addLabel, segments, includeUnsubscribed = false}: processOptions) => {
     const newObj: memberObject[] = [];
 
     if (pathToZip) {
@@ -138,6 +199,7 @@ const process = async ({pathToCsv, pathToZip, addLabel, includeUnsubscribed = fa
         for (const entry of zipEntries) {
             let pro = await processData({
                 csvContent: entry.data,
+                segments,
                 includeUnsubscribed: false
             });
 
@@ -150,6 +212,7 @@ const process = async ({pathToCsv, pathToZip, addLabel, includeUnsubscribed = fa
             let processed: any = await processData({
                 pathToCsv: list,
                 addLabel,
+                segments,
                 includeUnsubscribed
             });
 
@@ -160,4 +223,4 @@ const process = async ({pathToCsv, pathToZip, addLabel, includeUnsubscribed = fa
     return newObj;
 };
 
-export {process, processData};
+export {process, processData, normalizeSegments};
