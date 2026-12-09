@@ -15,6 +15,13 @@ interface Frame {
     text: string;
 }
 
+// Everything outside the XML 1.0 Char production, except surrogates.
+const DISALLOWED = '\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF';
+// A run wedged between two words usually stood in for a space; anywhere else it is noise.
+const DISALLOWED_BETWEEN_WORDS = new RegExp(`(?<=[^\\s>${DISALLOWED}])[${DISALLOWED}]+(?=[^\\s<${DISALLOWED}])`, 'g');
+const DISALLOWED_ANYWHERE = new RegExp(`[${DISALLOWED}]`, 'g');
+const DISALLOWED_AT_END = new RegExp(`[${DISALLOWED}]+$`);
+
 /** Select complete subtrees without buffering their containing document. */
 export async function* streamXmlRecords(
     input: string | AsyncIterable<string | Uint8Array>,
@@ -80,8 +87,21 @@ export async function* streamXmlRecords(
             throw new Error(`${filename}:${parser.line}:${parser.column}: ${(cause as Error).message}`, {cause});
         }
     };
+    // Exports often carry stray control characters that XML 1.0 forbids; repair them rather than abort.
+    // A run's neighbours can sit in other chunks, so carry the previous character and any trailing run.
+    let previous = '';
+    let held = '';
+    const sanitize = (raw: string) => {
+        const joined = held + raw;
+        held = DISALLOWED_AT_END.exec(joined)?.[0] ?? '';
+        const complete = previous + joined.slice(0, joined.length - held.length);
+        const cleaned = complete.replace(DISALLOWED_BETWEEN_WORDS, ' ').replace(DISALLOWED_ANYWHERE, '');
+        const result = cleaned.slice(previous.length);
+        previous = complete.slice(-1);
+        return result;
+    };
     for await (const chunk of source) {
-        const decoded = typeof chunk === 'string' ? chunk : decoder.write(Buffer.from(chunk));
+        const decoded = sanitize(typeof chunk === 'string' ? chunk : decoder.write(Buffer.from(chunk)));
         // A closing bracket can complete at most one selected subtree.
         let start = 0;
         for (let end = decoded.indexOf('>'); end !== -1; end = decoded.indexOf('>', start)) {
@@ -94,7 +114,7 @@ export async function* streamXmlRecords(
         }
         feed(decoded.slice(start));
     }
-    feed(decoder.end());
+    feed(sanitize(decoder.end()));
     try {
         parser.close();
     } catch (cause) {

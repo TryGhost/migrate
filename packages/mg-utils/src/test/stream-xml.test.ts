@@ -90,3 +90,18 @@ it('rejects malformed, concatenated, and truncated documents with source locatio
         }, /broken\.xml:\d+:\d+:/);
     }
 });
+
+it('repairs characters that XML 1.0 disallows across every chunk boundary', async () => {
+    const xml =
+        '<rss><channel><item><title>one\u0002two</title><run>a\u0002\u0003b</run><edges>\u0002in \u0002\u0002 out\u0002</edges><body><![CDATA[a\u0000 b\u000B\nc\uFFFE\td]]></body></item></channel></rss>\u0002';
+    for (const size of [1, 2, 7, 1024]) {
+        async function* chunks() {
+            for (let index = 0; index < xml.length; index += size) {
+                yield xml.slice(index, index + size);
+            }
+        }
+        assert.deepEqual(await collect(chunks()), [
+            {title: 'one two', run: 'a b', edges: 'in  out', body: 'a b\nc\td'}
+        ]);
+    }
+});
