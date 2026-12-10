@@ -1032,8 +1032,8 @@ importers:
         specifier: 8.8.2
         version: 8.8.2(@types/node@24.19.4)
       '@inquirer/select':
-        specifier: 5.3.2
-        version: 5.3.2(@types/node@24.19.4)
+        specifier: 6.0.0
+        version: 6.0.0(@types/node@24.19.4)
       '@tryghost/pretty-cli':
         specifier: 'catalog:'
         version: 3.4.4
@@ -2580,6 +2580,15 @@ packages:
   '@inquirer/select@5.3.2':
     resolution: {integrity: sha512-Qr0NmSK4s0iAhPqTh8vOQOzotgilsQAAHUAJ6mR/NYp9sQjUaz384KoV9XriovyALHPcjoVJq6AbLFvAXdBhLQ==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/select@6.0.0':
+    resolution: {integrity: sha512-MLurEATHk4YQMT7p9gHU1ISse0GsYlajzsOXx1+kdyMqmA6ntj+nSBQcK+T274Wj0rzQnUoHEqrOmcypgl9ysw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@types/node': '>=18'
     peerDependenciesMeta:
@@ -7820,6 +7829,15 @@ snapshots:
       '@inquirer/core': 12.1.2(@types/node@24.19.4)
       '@inquirer/figures': 2.1.1
       '@inquirer/type': 4.3.2(@types/node@24.19.4)
+    optionalDependencies:
+      '@types/node': 24.19.4
+
+  '@inquirer/select@6.0.0(@types/node@24.19.4)':
+    dependencies:
+      '@inquirer/ansi': 3.0.0
+      '@inquirer/core': 13.0.0(@types/node@24.19.4)
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.0.0(@types/node@24.19.4)
     optionalDependencies:
       '@types/node': 24.19.4
 
