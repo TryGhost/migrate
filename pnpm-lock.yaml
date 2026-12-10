@@ -257,7 +257,7 @@ catalogs:
       version: 7.0.2
 
 overrides:
-  glob@>=9.0.0 <=14.0.1: 15.0.0
+  glob@>=9.0.0 <=14.0.1: 15.0.2
   minimatch@>=7.0.0 <11.0.10: 11.0.10
   parse-link-header: ^2.0.0
   form-data: ^4.0.6
@@ -5111,8 +5111,8 @@ packages:
   get-tsconfig@4.14.3:
     resolution: {integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==}
 
-  glob@15.0.0:
-    resolution: {integrity: sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==}
+  glob@15.0.2:
+    resolution: {integrity: sha512-/1BMdVXr0J+N1dQKcx8Nj7gHaJxXNAGwlqzrXigELQiILxcVpA40s7UhFB42DBafzHnqOZTPJ955/Gf308xKjA==}
     engines: {node: 20 || >=22}
 
   global-directory@4.0.1:
@@ -10306,7 +10306,7 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  glob@15.0.0:
+  glob@15.0.2:
     dependencies:
       minimatch: 11.0.10
       path-scurry: 4.1.0
@@ -11910,7 +11910,7 @@ snapshots:
   test-exclude@8.0.0:
     dependencies:
       '@istanbuljs/schema': 0.1.6
-      glob: 15.0.0
+      glob: 15.0.2
       minimatch: 11.0.10
 
   text-decoder@1.2.7:
