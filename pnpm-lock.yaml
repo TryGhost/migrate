@@ -205,8 +205,8 @@ catalogs:
       specifier: 0.3.11
       version: 0.3.11
     '@types/node':
-      specifier: 24.19.4
-      version: 24.19.4
+      specifier: 26.6.11
+      version: 26.6.11
     c8:
       specifier: 12.0.0
       version: 12.0.0
@@ -273,7 +273,7 @@ importers:
         version: 24.1.1(@babel/traverse@7.29.16(supports-color@7.2.0))(nx@24.1.1(typescript@7.0.2))(supports-color@7.2.0)(typescript@7.0.2)
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       knip:
         specifier: 6.51.1
         version: 6.51.1(@clack/prompts@1.7.0)
@@ -345,14 +345,14 @@ importers:
         version: 2.1.0
       sharp:
         specifier: 'catalog:'
-        version: 0.35.6(@types/node@24.19.4)
+        version: 0.35.6(@types/node@26.6.11)
       transliteration:
         specifier: 'catalog:'
         version: 2.7.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -392,7 +392,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -423,7 +423,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -445,7 +445,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -464,7 +464,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -504,7 +504,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -535,7 +535,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -563,7 +563,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -585,7 +585,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -619,7 +619,7 @@ importers:
         version: link:../mg-queue
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -647,7 +647,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -668,7 +668,7 @@ importers:
         version: 3.4.8
       '@tryghost/image-transform':
         specifier: 1.4.19
-        version: 1.4.19(@types/node@24.19.4)(supports-color@7.2.0)
+        version: 1.4.19(@types/node@26.6.11)(supports-color@7.2.0)
       '@tryghost/string':
         specifier: 'catalog:'
         version: 0.3.11
@@ -689,7 +689,7 @@ importers:
         version: 11.4.1
       sharp:
         specifier: 'catalog:'
-        version: 0.35.6(@types/node@24.19.4)
+        version: 0.35.6(@types/node@26.6.11)
       transliteration:
         specifier: 'catalog:'
         version: 2.7.0
@@ -715,7 +715,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -737,7 +737,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -762,7 +762,7 @@ importers:
         version: link:../listr-smart-renderer
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -796,7 +796,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -845,7 +845,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -879,7 +879,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -914,7 +914,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -945,7 +945,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -961,7 +961,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -983,7 +983,7 @@ importers:
         version: link:../mg-context
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1016,7 +1016,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1028,13 +1028,13 @@ importers:
     dependencies:
       '@inquirer/input':
         specifier: 6.0.0
-        version: 6.0.0(@types/node@24.19.4)
+        version: 6.0.0(@types/node@26.6.11)
       '@inquirer/prompts':
         specifier: 9.0.0
-        version: 9.0.0(@types/node@24.19.4)
+        version: 9.0.0(@types/node@26.6.11)
       '@inquirer/select':
         specifier: 6.0.0
-        version: 6.0.0(@types/node@24.19.4)
+        version: 6.0.0(@types/node@26.6.11)
       '@tryghost/pretty-cli':
         specifier: 'catalog:'
         version: 3.4.4
@@ -1046,11 +1046,11 @@ importers:
         version: 10.0.0
       stripe:
         specifier: 23.2.0
-        version: 23.2.0(@types/node@24.19.4)
+        version: 23.2.0(@types/node@26.6.11)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       '@types/sinon':
         specifier: 22.0.2
         version: 22.0.2
@@ -1105,7 +1105,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1148,7 +1148,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1182,7 +1182,7 @@ importers:
         version: 3.4.8
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1207,7 +1207,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1244,7 +1244,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1296,7 +1296,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1342,7 +1342,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 24.19.4
+        version: 26.6.11
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4134,8 +4134,8 @@ packages:
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
-  '@types/node@24.19.4':
-    resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+  '@types/node@26.6.11':
+    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
 
   '@types/parse-json@4.0.2':
     resolution: {integrity: sha512-dISoDXWWQwUquiKsyZ4Ng+HX2KsPL7LyHKHQwgGFEA3IaKac4Obd+h2a/a6waisAoepJlBcx9paWqjA8/HVjCw==}
@@ -6373,8 +6373,8 @@ packages:
     resolution: {integrity: sha512-5P8o+nYRueKpHxmemofYqZRZCSWAi+Tqy31MQS8l/sT54Z+Axn55N9CnWPo19BxxJD4wYYf6RqlcURhWkrFXew==}
     engines: {node: '>=14'}
 
-  undici-types@7.24.6:
-    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
   undici@6.29.1:
     resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
@@ -7632,123 +7632,123 @@ snapshots:
 
   '@inquirer/ansi@3.0.0': {}
 
-  '@inquirer/checkbox@6.0.0(@types/node@24.19.4)':
+  '@inquirer/checkbox@6.0.0(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
       '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/confirm@7.0.0(@types/node@24.19.4)':
+  '@inquirer/confirm@7.0.0(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/core@13.0.0(@types/node@24.19.4)':
+  '@inquirer/core@13.0.0(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 3.0.0
       '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
       cli-width: 4.1.0
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       mute-stream: 4.0.0
       signal-exit: 4.1.0
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/editor@6.0.0(@types/node@24.19.4)':
+  '@inquirer/editor@6.0.0(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/external-editor': 4.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/external-editor': 4.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/expand@6.0.0(@types/node@24.19.4)':
+  '@inquirer/expand@6.0.0(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/external-editor@4.0.0(@types/node@24.19.4)':
+  '@inquirer/external-editor@4.0.0(@types/node@26.6.11)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
   '@inquirer/figures@3.0.0': {}
 
-  '@inquirer/input@6.0.0(@types/node@24.19.4)':
+  '@inquirer/input@6.0.0(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/number@5.0.0(@types/node@24.19.4)':
+  '@inquirer/number@5.0.0(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/password@6.0.0(@types/node@24.19.4)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
-    optionalDependencies:
-      '@types/node': 24.19.4
-
-  '@inquirer/prompts@9.0.0(@types/node@24.19.4)':
-    dependencies:
-      '@inquirer/checkbox': 6.0.0(@types/node@24.19.4)
-      '@inquirer/confirm': 7.0.0(@types/node@24.19.4)
-      '@inquirer/editor': 6.0.0(@types/node@24.19.4)
-      '@inquirer/expand': 6.0.0(@types/node@24.19.4)
-      '@inquirer/input': 6.0.0(@types/node@24.19.4)
-      '@inquirer/number': 5.0.0(@types/node@24.19.4)
-      '@inquirer/password': 6.0.0(@types/node@24.19.4)
-      '@inquirer/rawlist': 6.0.0(@types/node@24.19.4)
-      '@inquirer/search': 5.0.0(@types/node@24.19.4)
-      '@inquirer/select': 6.0.0(@types/node@24.19.4)
-    optionalDependencies:
-      '@types/node': 24.19.4
-
-  '@inquirer/rawlist@6.0.0(@types/node@24.19.4)':
-    dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
-    optionalDependencies:
-      '@types/node': 24.19.4
-
-  '@inquirer/search@5.0.0(@types/node@24.19.4)':
-    dependencies:
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
-    optionalDependencies:
-      '@types/node': 24.19.4
-
-  '@inquirer/select@6.0.0(@types/node@24.19.4)':
+  '@inquirer/password@6.0.0(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 13.0.0(@types/node@24.19.4)
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.0.0(@types/node@24.19.4)
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
-  '@inquirer/type@5.0.0(@types/node@24.19.4)':
+  '@inquirer/prompts@9.0.0(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/checkbox': 6.0.0(@types/node@26.6.11)
+      '@inquirer/confirm': 7.0.0(@types/node@26.6.11)
+      '@inquirer/editor': 6.0.0(@types/node@26.6.11)
+      '@inquirer/expand': 6.0.0(@types/node@26.6.11)
+      '@inquirer/input': 6.0.0(@types/node@26.6.11)
+      '@inquirer/number': 5.0.0(@types/node@26.6.11)
+      '@inquirer/password': 6.0.0(@types/node@26.6.11)
+      '@inquirer/rawlist': 6.0.0(@types/node@26.6.11)
+      '@inquirer/search': 5.0.0(@types/node@26.6.11)
+      '@inquirer/select': 6.0.0(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
+
+  '@inquirer/rawlist@6.0.0(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
+    optionalDependencies:
+      '@types/node': 26.6.11
+
+  '@inquirer/search@5.0.0(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
+    optionalDependencies:
+      '@types/node': 26.6.11
+
+  '@inquirer/select@6.0.0(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/ansi': 3.0.0
+      '@inquirer/core': 13.0.0(@types/node@26.6.11)
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.0.0(@types/node@26.6.11)
+    optionalDependencies:
+      '@types/node': 26.6.11
+
+  '@inquirer/type@5.0.0(@types/node@26.6.11)':
+    optionalDependencies:
+      '@types/node': 26.6.11
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -9121,12 +9121,12 @@ snapshots:
 
   '@tryghost/errors@3.4.8': {}
 
-  '@tryghost/image-transform@1.4.19(@types/node@24.19.4)(supports-color@7.2.0)':
+  '@tryghost/image-transform@1.4.19(@types/node@26.6.11)(supports-color@7.2.0)':
     dependencies:
       '@tryghost/errors': 2.2.1(supports-color@7.2.0)
       fs-extra: 11.4.0
     optionalDependencies:
-      sharp: 0.35.6(@types/node@24.19.4)
+      sharp: 0.35.6(@types/node@26.6.11)
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
@@ -9283,9 +9283,9 @@ snapshots:
 
   '@types/ms@2.1.0': {}
 
-  '@types/node@24.19.4':
+  '@types/node@26.6.11':
     dependencies:
-      undici-types: 7.24.6
+      undici-types: 8.9.0
 
   '@types/parse-json@4.0.2': {}
 
@@ -11562,7 +11562,7 @@ snapshots:
 
   semver@7.8.6: {}
 
-  sharp@0.35.6(@types/node@24.19.4):
+  sharp@0.35.6(@types/node@26.6.11):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -11593,7 +11593,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
   shebang-command@2.0.0:
     dependencies:
@@ -11737,9 +11737,9 @@ snapshots:
 
   strip-json-comments@5.0.3: {}
 
-  stripe@23.2.0(@types/node@24.19.4):
+  stripe@23.2.0(@types/node@26.6.11):
     optionalDependencies:
-      '@types/node': 24.19.4
+      '@types/node': 26.6.11
 
   strnum@2.5.1:
     dependencies:
@@ -11914,7 +11914,7 @@ snapshots:
 
   unbash@6.0.5: {}
 
-  undici-types@7.24.6: {}
+  undici-types@8.9.0: {}
 
   undici@6.29.1: {}
 
