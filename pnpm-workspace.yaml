@@ -10,7 +10,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   "glob@>=9.0.0 <=14.0.1": "15.0.2"
-  "minimatch@>=7.0.0 <11.0.10": "11.0.11"
+  "minimatch@>=7.0.0 <11.0.10": "11.0.12"
   parse-link-header: "^2.0.0"
   form-data: "^4.0.6"
   "js-yaml@3": "5.5.1"
