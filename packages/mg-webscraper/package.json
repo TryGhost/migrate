@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-webscraper",
-  "version": "0.20.9",
+  "version": "0.20.10",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TryGhost/migrate.git",

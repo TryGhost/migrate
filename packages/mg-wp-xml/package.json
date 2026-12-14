@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-wp-xml",
-  "version": "0.18.9",
+  "version": "0.18.10",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TryGhost/migrate.git",
