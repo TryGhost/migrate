@@ -258,7 +258,7 @@ catalogs:
 
 overrides:
   glob@>=9.0.0 <=14.0.1: 15.0.3
-  minimatch@>=7.0.0 <11.0.10: 11.0.12
+  minimatch@>=7.0.0 <11.0.10: 11.0.13
   parse-link-header: ^2.0.0
   form-data: ^4.0.6
   js-yaml@3: 5.6.0
@@ -5670,6 +5670,10 @@ packages:
     resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
+    engines: {node: 20 || >=22}
+
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
@@ -7851,7 +7855,7 @@ snapshots:
   '@nx/devkit@24.1.1(nx@24.1.1(typescript@7.0.2))':
     dependencies:
       ejs: 5.0.1
-      minimatch: 11.0.12
+      minimatch: 11.0.13
       nx: 24.1.1(typescript@7.0.2)
       semver: 7.8.6
       tslib: 2.9.1
@@ -10970,6 +10974,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
+  minimatch@11.0.13:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.12
+
   minimist@1.2.8: {}
 
   moment-timezone@0.5.48:
@@ -11076,7 +11085,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.12
+      minimatch: 11.0.13
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
@@ -11410,7 +11419,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.12
+      minimatch: 11.0.13
 
   regenerate-unicode-properties@10.3.0:
     dependencies:
@@ -11802,7 +11811,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 15.0.3
-      minimatch: 11.0.12
+      minimatch: 11.0.13
 
   text-decoder@1.2.7:
     dependencies:
