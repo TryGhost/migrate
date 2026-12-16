@@ -19,7 +19,9 @@ const isJunk = name => /^__MACOSX(?:\/|$)/.test(name) || /(?:^|\/)\.DS_Store$/.t
 
 const openZip = async zipPath => {
     try {
-        return await yauzl.openPromise(zipPath, {autoClose: false});
+        // Some exporters (Medium's among them) record every uncompressed size as 0, so yauzl's check would reject
+        // every entry; the deflate stream ends the data on its own, so read what it holds instead.
+        return await yauzl.openPromise(zipPath, {autoClose: false, validateEntrySizes: false});
     } catch (error) {
         throw new errors.InternalServerError({message: `Unable to read zip file ${zipPath}: ${error}`});
     }
@@ -114,7 +116,8 @@ async function* readEntries(zipPath, filter, unwrap) {
  * directory that holds every entry is removed from names (whether or not the archive lists the directory itself),
  * and a zip that holds only another zip is read as that inner zip.
  * Each entry is `{name, path, isDirectory, size, read(), stream()}`, where `path` is the unmodified name in the
- * archive, `read()` resolves to the entry's contents as a Buffer and `stream()` to a Readable of them. Call
+ * archive, `size` is the uncompressed size the archive records (0 in archives that leave it unset, such as Medium
+ * exports), `read()` resolves to the entry's contents as a Buffer and `stream()` to a Readable of them. Call
  * `read()` or `stream()` before the iteration finishes; the archive is closed when it does.
  *
  * @param {String} zipPath - path to the zip file

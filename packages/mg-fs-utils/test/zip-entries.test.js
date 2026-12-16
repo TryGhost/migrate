@@ -73,6 +73,30 @@ describe('Zip entries', function () {
         }
     });
 
+    it('Reads entries whose recorded uncompressed size is 0, as in Medium exports', async function () {
+        const html = '<p>Medium</p>'.repeat(200);
+        const archive = new AdmZip();
+        archive.addFile('posts/1.first.html', Buffer.from(html));
+        const buffer = archive.toBuffer();
+        // Zero the uncompressed size in every local file header (offset 22) and central directory header (offset 24).
+        for (let offset = 0; offset < buffer.length - 4; offset += 1) {
+            const signature = buffer.readUInt32LE(offset);
+            if (signature === 0x04034b50) {
+                buffer.writeUInt32LE(0, offset + 22);
+            } else if (signature === 0x02014b50) {
+                buffer.writeUInt32LE(0, offset + 24);
+            }
+        }
+        const path = join(directory, 'medium.zip');
+        await writeFile(path, buffer);
+
+        const entries = [];
+        for await (const entry of zip.entries(path)) {
+            entries.push([entry.name, entry.size, String(await entry.read())]);
+        }
+        assert.deepEqual(entries, [['1.first.html', 0, html]]);
+    });
+
     it('Removes a single top-level directory from entry names', async function () {
         const withDirectory = await makeZip(join(directory, 'top.zip'), [
             ['export/', null],
