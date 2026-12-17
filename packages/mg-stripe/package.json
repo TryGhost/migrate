@@ -48,7 +48,7 @@
   "dependencies": {
     "@inquirer/input": "7.0.0",
     "@inquirer/prompts": "10.0.0",
-    "@inquirer/select": "6.0.0",
+    "@inquirer/select": "7.0.0",
     "@tryghost/pretty-cli": "catalog:",
     "chalk": "catalog:",
     "ora": "10.0.0",
