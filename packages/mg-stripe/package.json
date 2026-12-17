@@ -46,7 +46,7 @@
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@inquirer/input": "6.0.0",
+    "@inquirer/input": "7.0.0",
     "@inquirer/prompts": "9.0.0",
     "@inquirer/select": "6.0.0",
     "@tryghost/pretty-cli": "catalog:",
