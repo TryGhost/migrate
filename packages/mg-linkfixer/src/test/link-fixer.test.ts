@@ -1,20 +1,27 @@
 import assert from 'node:assert/strict';
 import {describe, it, before} from 'node:test';
-import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {toGhostJSON} from '@tryghost/mg-json';
 import linkFixer from '../lib/LinkFixer.js';
+import type {FixablePost, FixTask, FixTaskWrapper} from '../lib/LinkFixer.js';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 
-const require = createRequire(import.meta.url);
-const standardFixtures = require('./fixtures/ctx.json');
-const standardLexicalFixtures = require('./fixtures/ctx-lexical.json');
-const yyyymmFixtures = require('./fixtures/ctx-yyyy-mm.json');
-const slugYyyymmFixtures = require('./fixtures/ctx-slug-yyyy-mm.json');
-const yyyymmddFixtures = require('./fixtures/ctx-yyyy-mm-dd.json');
-const slugYyyymmddFixtures = require('./fixtures/ctx-slug-yyyy-mm-dd.json');
+const fixtures = fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url));
+const loadFixture = (name: string) => JSON.parse(readFileSync(join(fixtures, name), 'utf8'));
 
-const getPosts = async (options = {}) => {
-    let ctx = null;
+const standardFixtures = loadFixture('ctx.json');
+const standardLexicalFixtures = loadFixture('ctx-lexical.json');
+const yyyymmFixtures = loadFixture('ctx-yyyy-mm.json');
+const slugYyyymmFixtures = loadFixture('ctx-slug-yyyy-mm.json');
+const yyyymmddFixtures = loadFixture('ctx-yyyy-mm-dd.json');
+const slugYyyymmddFixtures = loadFixture('ctx-slug-yyyy-mm-dd.json');
+
+type Post = {html: string; lexical: string};
+
+const getPosts = async (options: {datedPermalinks?: string; lexical?: boolean} = {}): Promise<Post[]> => {
+    let ctx: any = null;
 
     if (options.datedPermalinks === '/yyyy/mm/dd/') {
         ctx = yyyymmddFixtures;
@@ -37,7 +44,7 @@ const getPosts = async (options = {}) => {
 
     ctx.result = await toGhostJSON(ctx.result, ctx.options);
 
-    let tasks = ctx.linkFixer.fix(ctx, []);
+    let tasks = ctx.linkFixer.fix(ctx, [] as unknown as FixTaskWrapper) as FixTask[];
 
     const doTasks = makeTaskRunner(tasks, {renderer: 'silent'});
     await doTasks.run();
@@ -45,12 +52,12 @@ const getPosts = async (options = {}) => {
     return ctx.result.data.posts;
 };
 
-let slugMonthlyPosts;
-let monthlyPosts;
-let slugDailyPosts;
-let dailyPosts;
-let datelessLexicalPosts;
-let datelessPosts;
+let slugMonthlyPosts: Post[];
+let monthlyPosts: Post[];
+let slugDailyPosts: Post[];
+let dailyPosts: Post[];
+let datelessLexicalPosts: Post[];
+let datelessPosts: Post[];
 
 before(async () => {
     slugMonthlyPosts = await getPosts({datedPermalinks: '/*/yyyy/mm/'});
@@ -386,13 +393,13 @@ describe('buildMap with posts from different domains', function () {
 });
 
 describe('fixPost', function () {
-    function makePost(data) {
-        const store = {...data};
+    function makePost(data: Record<string, string | null>) {
+        const store: Record<string, string | null> = {...data};
         return {
-            get(field) {
+            get(field: string) {
                 return store[field] ?? null;
             },
-            set(field, value) {
+            set(field: string, value: string) {
                 store[field] = value;
             },
             getData() {
@@ -403,8 +410,8 @@ describe('fixPost', function () {
 
     it('Fixes HTML links using a lookup function', async function () {
         const fixer = new linkFixer();
-        const lookup = url => {
-            const map = {
+        const lookup = (url: string) => {
+            const map: Record<string, string> = {
                 'example.com/target-post/': '/target-post/',
                 'example.com/about/': '/about/'
             };
@@ -417,13 +424,13 @@ describe('fixPost', function () {
 
         await fixer.fixPost(post, lookup);
 
-        assert.ok(post.getData().html.includes('<a href="/target-post/">link</a>'));
-        assert.ok(post.getData().html.includes('<a href="https://external.com/other/">external</a>'));
+        assert.ok(post.getData().html!.includes('<a href="/target-post/">link</a>'));
+        assert.ok(post.getData().html!.includes('<a href="https://external.com/other/">external</a>'));
     });
 
     it('Fixes Lexical links using a lookup function', async function () {
         const fixer = new linkFixer();
-        const lookup = url => {
+        const lookup = (url: string) => {
             if (url === 'example.com/target-post/') {
                 return '/target-post/';
             }
@@ -442,7 +449,7 @@ describe('fixPost', function () {
         const post = makePost({lexical});
         await fixer.fixPost(post, lookup);
 
-        const result = JSON.parse(post.getData().lexical);
+        const result = JSON.parse(post.getData().lexical!);
         assert.equal(result.root.children[0].url, '/target-post/');
         assert.equal(result.root.children[1].url, 'https://external.com/other/');
     });
@@ -460,7 +467,7 @@ describe('fixPost', function () {
 
     it('Strips query params before lookup', async function () {
         const fixer = new linkFixer();
-        const lookup = url => {
+        const lookup = (url: string) => {
             if (url === 'example.com/my-post/') {
                 return '/my-post/';
             }
@@ -473,23 +480,176 @@ describe('fixPost', function () {
 
         await fixer.fixPost(post, lookup);
 
-        assert.ok(post.getData().html.includes('<a href="/my-post/">click</a>'));
+        assert.ok(post.getData().html!.includes('<a href="/my-post/">click</a>'));
     });
 });
 
 it('fixes HTML-only context targets without requesting Lexical fields', async () => {
     const fixer = new linkFixer();
-    const values = {html: '<p><a href="https://example.com/old/">Link</a></p>'};
-    const post = {
+    const values: Record<string, string> = {html: '<p><a href="https://example.com/old/">Link</a></p>'};
+    const post: FixablePost = {
         schema: {shape: {html: {}}},
-        get(field) {
+        get(field: string) {
             assert.equal(field, 'html');
             return values[field];
         },
-        set(field, value) {
+        set(field: string, value: string) {
             values[field] = value;
         }
     };
     await fixer.fixPost(post, url => (url === 'example.com/old/' ? '/new/' : null));
     assert.ok(values.html.includes('href="/new/"'));
+});
+
+describe('buildMap edge cases', function () {
+    it('Does nothing when there are no posts', function () {
+        const fixer = new linkFixer();
+        fixer.buildMap({options: {}});
+        fixer.buildMap({options: {}, result: {}, data: {}});
+
+        assert.deepEqual(fixer.linkMap, {});
+    });
+
+    it('Reads posts from ctx.data when ctx.result has none', function () {
+        const fixer = new linkFixer();
+        fixer.buildMap({
+            options: {},
+            data: {
+                posts: [{url: 'https://example.com/from-data/', data: {slug: 'from-data'}}]
+            }
+        });
+
+        assert.equal(fixer.linkMap['example.com/from-data/'], '/from-data/');
+    });
+
+    it('Skips posts without a URL', function () {
+        const fixer = new linkFixer();
+        fixer.buildMap({
+            options: {},
+            result: {
+                posts: [{data: {slug: 'no-url'}}, {url: '', data: {slug: 'empty-url'}}]
+            }
+        });
+
+        assert.deepEqual(fixer.linkMap, {});
+    });
+
+    it('Falls back to the slug when the URL does not match the dated permalink format', function () {
+        const fixer = new linkFixer();
+        fixer.buildMap({
+            options: {datedPermalinks: '/yyyy/mm/dd/'},
+            result: {
+                posts: [{url: 'https://example.com/undated-post/', data: {slug: 'undated-post'}}]
+            }
+        });
+
+        assert.equal(fixer.linkMap['example.com/undated-post/'], '/undated-post/');
+    });
+
+    it('Maps every author in data.authors', function () {
+        const fixer = new linkFixer();
+        fixer.buildMap({
+            options: {},
+            result: {
+                posts: [
+                    {
+                        url: 'https://example.com/my-post/',
+                        data: {
+                            slug: 'my-post',
+                            authors: [
+                                {url: 'https://example.com/author/jane/', data: {slug: 'jane'}},
+                                {url: 'https://example.com/author/john/', data: {slug: 'john'}}
+                            ]
+                        }
+                    }
+                ]
+            }
+        });
+
+        assert.equal(fixer.linkMap['example.com/author/jane/'], '/author/jane/');
+        assert.equal(fixer.linkMap['example.com/author/john/'], '/author/john/');
+    });
+});
+
+describe('cleanURL instance method', function () {
+    it('Cleans a URL', function () {
+        const fixer = new linkFixer();
+        assert.equal(fixer.cleanURL('https://example.com/my-post/?ref=home'), 'example.com/my-post/');
+    });
+});
+
+describe('processHTML', function () {
+    it('Leaves links without an href untouched', async function () {
+        const fixer = new linkFixer();
+        fixer.linkMap = {'example.com/post/': '/post/'};
+
+        const result = await fixer.processHTML('<p><a name="anchor">no href</a></p>');
+
+        assert.equal(result, '<p><a name="anchor">no href</a></p>');
+    });
+});
+
+describe('fixPost links without an href', function () {
+    it('Leaves links without an href untouched', async function () {
+        const fixer = new linkFixer();
+        const values: Record<string, string> = {html: '<p><a name="anchor">no href</a></p>'};
+        const post: FixablePost = {
+            get(field: string) {
+                return values[field];
+            },
+            set(field: string, value: string) {
+                values[field] = value;
+            }
+        };
+
+        await fixer.fixPost(post, () => '/should-not-be-used/');
+
+        assert.equal(values.html, '<p><a name="anchor">no href</a></p>');
+    });
+});
+
+describe('fix', function () {
+    it('Skips the task when the link map is empty', function () {
+        const fixer = new linkFixer();
+        const skipped: string[] = [];
+
+        const tasks = fixer.fix(
+            {result: {data: {posts: [{slug: 'post', html: '<p></p>'}]}}, errors: []},
+            {skip: (message: string) => skipped.push(message)}
+        );
+
+        assert.equal(tasks, undefined);
+        assert.deepEqual(skipped, ['Link map not available']);
+    });
+
+    it('Records and rethrows Lexical processing errors', async function () {
+        const fixer = new linkFixer();
+        fixer.linkMap = {'example.com/post/': '/post/'};
+        const ctx = {result: {data: {posts: [{slug: 'post', lexical: 'not json'}]}}, errors: [] as unknown[]};
+
+        const tasks = fixer.fix(ctx, {skip() {}})!;
+
+        assert.equal(tasks.length, 1);
+        assert.equal(tasks[0].title, 'posts: post lexical');
+        await assert.rejects(tasks[0].task(), SyntaxError);
+        assert.equal(ctx.errors.length, 1);
+        assert.ok(ctx.errors[0] instanceof SyntaxError);
+    });
+
+    it('Records and rethrows HTML processing errors', async function () {
+        const fixer = new linkFixer();
+        fixer.linkMap = {'example.com/post/': '/post/'};
+        const failure = new Error('HTML failed');
+        fixer.processHTML = async () => {
+            throw failure;
+        };
+        const ctx = {result: {data: {posts: [{slug: 'post', html: '<p></p>'}]}}, errors: [] as unknown[]};
+
+        const tasks = fixer.fix(ctx, {skip() {}})!;
+
+        assert.equal(tasks.length, 1);
+        assert.equal(tasks[0].title, 'posts: post html');
+        await assert.rejects(tasks[0].task(), failure);
+        assert.deepEqual(ctx.errors, [failure]);
+    });
 });
