@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import Shortcodes from '../lib/Shortcodes.js';
+import type {ShortcodeDefinition} from '../lib/types.js';
 
 describe('Interface', function () {
     it('Can init with blank state', function () {
@@ -48,6 +49,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.url, 'https://example.com');
+            return '';
         });
 
         const html = `[test url="https://example.com"]Hello[/test]`;
@@ -60,6 +62,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.url, 'https://example.com');
+            return '';
         });
 
         const html = `[test url='https://example.com']Hello[/test]`;
@@ -72,6 +75,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.url, 'https://example.com');
+            return '';
         });
 
         const html = `[test url=https://example.com]Hello[/test]`;
@@ -84,6 +88,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, 12);
+            return '';
         });
 
         const html = `[test number="12"]Hello[/test]`;
@@ -96,6 +101,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, 12);
+            return '';
         });
 
         const html = `[test number=12]Hello[/test]`;
@@ -108,6 +114,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, -12);
+            return '';
         });
 
         const html = `[test number="-12"]Hello[/test]`;
@@ -120,6 +127,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, -12);
+            return '';
         });
 
         const html = `[test number=-12]Hello[/test]`;
@@ -132,6 +140,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, 1.2);
+            return '';
         });
 
         const html = `[test number="1.2"]Hello[/test]`;
@@ -144,6 +153,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, 1.2);
+            return '';
         });
 
         const html = `[test number=1.2]Hello[/test]`;
@@ -156,6 +166,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, -1.2);
+            return '';
         });
 
         const html = `[test number="-1.2"]Hello[/test]`;
@@ -168,6 +179,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, -1.2);
+            return '';
         });
 
         const html = `[test number=-1.2]Hello[/test]`;
@@ -180,6 +192,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, '1.2.3');
+            return '';
         });
 
         const html = `[test number="1.2.3"]Hello[/test]`;
@@ -192,6 +205,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, '1.2.3');
+            return '';
         });
 
         const html = `[test number=1.2.3]Hello[/test]`;
@@ -204,6 +218,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, '-1.2.3');
+            return '';
         });
 
         const html = `[test number="-1.2.3"]Hello[/test]`;
@@ -216,6 +231,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.number, '-1.2.3');
+            return '';
         });
 
         const html = `[test number=-1.2.3]Hello[/test]`;
@@ -228,6 +244,7 @@ describe('Shortcode attributes', function () {
 
         shortcodes.add('test', ({attrs}) => {
             assert.equal(attrs.noval, true);
+            return '';
         });
 
         const html = `[test noval]Hello[/test]`;
@@ -242,6 +259,7 @@ describe('Shortcode attributes', function () {
             assert.equal(attrs.url, 'https://example.com');
             assert.equal(attrs.number, 12);
             assert.equal(attrs.noval, true);
+            return '';
         });
 
         const html = `[test url="https://example.com" number="12" noval]Hello[/test]`;
@@ -377,7 +395,7 @@ describe('Shortcode processing', function () {
         const shortcodes = new Shortcodes();
 
         shortcodes.add('uppercase', ({content}) => {
-            return content.toUpperCase();
+            return content!.toUpperCase();
         });
 
         const html = `<p>Hello [uppercase]world[/uppercase]</p>`;
@@ -388,7 +406,7 @@ describe('Shortcode processing', function () {
         const shortcodes = new Shortcodes();
 
         shortcodes.add('uppercase', ({content}) => {
-            return content.toUpperCase();
+            return content!.toUpperCase();
         });
 
         const html = `<p>Hello [uppercase]pretty[/uppercase] [uppercase]world[/uppercase]</p>`;
@@ -399,7 +417,7 @@ describe('Shortcode processing', function () {
         const shortcodes = new Shortcodes();
 
         shortcodes.add('uppercase', ({content}) => {
-            return content.toUpperCase();
+            return content!.toUpperCase();
         });
 
         shortcodes.add('hr_line', () => {
@@ -502,11 +520,11 @@ describe('Shortcode processing', function () {
         const shortcodes = new Shortcodes();
 
         shortcodes.add('block', ({content}) => {
-            return content;
+            return content!;
         });
 
         shortcodes.add('uppercase', ({content}) => {
-            return content.toUpperCase();
+            return content!.toUpperCase();
         });
 
         shortcodes.add('hr_line', () => {
@@ -524,7 +542,7 @@ describe('Shortcode processing', function () {
         const shortcodes = new Shortcodes();
 
         shortcodes.add('uppercase', ({content}) => {
-            return content.toUpperCase();
+            return content!.toUpperCase();
         });
 
         shortcodes.add('hr_line', () => {
@@ -633,5 +651,98 @@ describe('Shortcode processing', function () {
         assert.ok(!parsed.includes('[/caption]'));
         assert.ok(parsed.includes('$sfcc-product$'));
         assert.ok(parsed.includes('Credit: Example'));
+    });
+});
+
+const hrCallback = () => '<hr>';
+
+describe('Helpers', function () {
+    it('typeCast returns unsupported types unchanged', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.equal(shortcodes.typeCast(undefined), undefined);
+    });
+
+    it('typeCast casts numbers through the numeric checks', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.equal(shortcodes.typeCast(5), 5);
+        assert.equal(shortcodes.typeCast(-5), -5);
+        assert.equal(shortcodes.typeCast(1.5), 1.5);
+    });
+
+    it('parseAttributes gives a quoted "undefined" value an empty key and no value', function () {
+        const shortcodes = new Shortcodes();
+
+        const attrs = shortcodes.parseAttributes(' key="undefined"');
+
+        assert.deepEqual(Object.keys(attrs), ['']);
+        assert.equal(attrs[''], undefined);
+    });
+
+    it('parseAttributes reads a missing attribute string as the word "undefined"', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.deepEqual(shortcodes.parseAttributes(undefined), {undefined: true});
+    });
+
+    it('getShortcode returns false without a name', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.equal(shortcodes.getShortcode(), false);
+        assert.equal(shortcodes.getShortcode(''), false);
+    });
+
+    it('getShortcode returns the registered shortcode, or undefined when unknown', function () {
+        const shortcodes = new Shortcodes();
+
+        shortcodes.add('hr_line', hrCallback);
+
+        assert.deepEqual(shortcodes.getShortcode('hr_line'), {name: 'hr_line', callback: hrCallback});
+        assert.equal(shortcodes.getShortcode('nope'), undefined);
+    });
+
+    it('getCallback returns false without a name', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.equal(shortcodes.getCallback(), false);
+    });
+
+    it('getCallback returns the registered callback', function () {
+        const shortcodes = new Shortcodes();
+
+        shortcodes.add('hr_line', hrCallback);
+
+        assert.equal(shortcodes.getCallback('hr_line'), hrCallback);
+    });
+
+    it('getCallback throws for an unknown shortcode', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.throws(() => shortcodes.getCallback('nope'), TypeError);
+    });
+
+    it('hasKnownShortcode returns false for empty text', function () {
+        const shortcodes = new Shortcodes();
+
+        assert.equal(shortcodes.hasKnownShortcode(''), false);
+        assert.equal(shortcodes.hasKnownShortcode(), false);
+    });
+
+    it('process leaves the html unchanged when the shortcode has no callback', function () {
+        const shortcodes = new Shortcodes();
+
+        shortcodes.shortcodes.push({name: 'nocb'} as ShortcodeDefinition);
+        shortcodes.html = '[nocb]Hello[/nocb]';
+
+        assert.equal(shortcodes.process(), '[nocb]Hello[/nocb]');
+    });
+
+    it('process leaves the html unchanged when no shortcode is known', function () {
+        const shortcodes = new Shortcodes();
+
+        shortcodes.html = '<p>Hello</p>';
+
+        assert.equal(shortcodes.process(), '<p>Hello</p>');
     });
 });

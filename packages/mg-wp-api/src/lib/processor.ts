@@ -1,6 +1,6 @@
 import {basename} from 'node:path';
 import MgWebScraper from '@tryghost/mg-webscraper';
-import Shortcodes from '@tryghost/mg-shortcodes';
+import Shortcodes, {type ShortcodeCallbackArgs} from '@tryghost/mg-shortcodes';
 import {removeNonKoenigComments} from '@tryghost/mg-clean-html';
 import {slugify} from '@tryghost/string';
 import {htmlToText} from 'html-to-text';
@@ -263,10 +263,7 @@ const processExcerpt = (
     }
 };
 
-interface ShortcodeArgs {
-    attrs: Record<string, any>;
-    content: string;
-}
+type ShortcodeArgs = {attrs: Record<string, any>; content: ShortcodeCallbackArgs['content']};
 
 const processShortcodes = async ({html, options}: {html: string; options?: WpApiOptions | null}): Promise<string> => {
     // mg-shortcodes always passes an attrs object, possibly empty.
@@ -359,10 +356,10 @@ const processShortcodes = async ({html, options}: {html: string; options?: WpApi
     shortcodes.add('et_pb_text', ({content}: ShortcodeArgs) => {
         // CASE: Divi Blog Extras uses these shortcodes for settings with text wrapped in `@ET-DC@..==@`, which should be removed if found
         // Else return the contents
-        if (/^@ET-DC@.*==@$/.exec(content)) {
+        if (/^@ET-DC@.*==@$/.exec(content!)) {
             return ' ';
         } else {
-            return content;
+            return content!;
         }
     });
 
@@ -451,7 +448,7 @@ const processShortcodes = async ({html, options}: {html: string; options?: WpApi
     shortcodes.add('sourcecode', ({attrs, content}: ShortcodeArgs) => {
         let captionString = attrs.title ? `<figcaption>${attrs.title}</figcaption>` : '';
         let classString = attrs.language ? `language-${attrs.language}` : '';
-        let theContent = content.trim();
+        let theContent = content!.trim();
         return `<figure><pre class="${classString}"><code>${theContent}</code></pre>${captionString}</figure>`;
     });
 
@@ -517,9 +514,9 @@ const processShortcodes = async ({html, options}: {html: string; options?: WpApi
         }
         const match = matchEmbedUrl(embedUrl);
         if (match) {
-            return buildEmbedHtml(match);
+            return buildEmbedHtml(match) as string;
         }
-        return content;
+        return content!;
     });
 
     // We don't want to change these, but only retain what's inside.
