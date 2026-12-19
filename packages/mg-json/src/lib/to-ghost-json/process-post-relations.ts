@@ -1,7 +1,8 @@
-import ObjectID from 'bson-objectid';
+import ObjectID from '../utils/object-id.js';
 import schema from '../utils/schema.js';
+import type {GhostResourceData} from '../types.js';
 
-export default json => {
+export default (json: GhostResourceData) => {
     json.users = json.users || [];
     json.tags = json.tags || []; // expected to be empty
 
@@ -10,8 +11,8 @@ export default json => {
     json.posts_tags = [];
     json.posts_meta = [];
 
-    const findPostRelations = (postData, relation) => {
-        let relations = [];
+    const findPostRelations = (postData: GhostResourceData, relation: string) => {
+        let relations: any[] = [];
         let pluralForm = schema.RESOURCE_SINGULAR_TO_PLURAL[relation];
 
         // Only use plural key when it's actually an array (e.g. authors: [a, b]).
@@ -28,12 +29,9 @@ export default json => {
         return relations;
     };
 
-    const findMatchingItem = (match, location) => {
-        if (!(location in json)) {
-            return;
-        }
+    const findMatchingItem = (match: GhostResourceData, location: string): GhostResourceData | undefined => {
         const matchData = match.data || match;
-        return json[location].find(item => {
+        return json[location].find((item: GhostResourceData) => {
             // eslint-disable-line array-callback-return
             const itemData = item.data || item;
             // @TODO: need to scrape, or post-process scrape for user and tag slugs
@@ -51,7 +49,7 @@ export default json => {
     };
 
     // Normalise author to { url, data } shape so matching and IDs work
-    const normaliseAuthor = author => {
+    const normaliseAuthor = (author: GhostResourceData) => {
         if (!author) {
             return author;
         }
@@ -64,10 +62,10 @@ export default json => {
         };
     };
 
-    const processPostAuthors = postData => {
+    const processPostAuthors = (postData: GhostResourceData) => {
         let postAuthors = findPostRelations(postData, 'author');
 
-        postAuthors.forEach(author => {
+        postAuthors.forEach((author: GhostResourceData) => {
             author = normaliseAuthor(author);
             if (!author || !(author.data || author)) {
                 return;
@@ -101,10 +99,10 @@ export default json => {
         });
     };
 
-    const processPostTags = postData => {
+    const processPostTags = (postData: GhostResourceData) => {
         let postTags = findPostRelations(postData, 'tag');
 
-        postTags.forEach(postTag => {
+        postTags.forEach((postTag: GhostResourceData) => {
             let tag = findMatchingItem(postTag, 'tags');
 
             if (!tag) {
@@ -124,8 +122,8 @@ export default json => {
         });
     };
 
-    const processPostMeta = postData => {
-        let postMeta = {
+    const processPostMeta = (postData: GhostResourceData) => {
+        let postMeta: GhostResourceData = {
             post_id: postData.id
         };
 
@@ -158,7 +156,7 @@ export default json => {
         return postData;
     };
 
-    const processPostRelations = post => {
+    const processPostRelations = (post: GhostResourceData) => {
         try {
             // Support both wrapped ({ url, data: { ... } }) and flat post shapes
             const postData = post.data !== undefined ? post.data : post;
@@ -173,7 +171,7 @@ export default json => {
                 post.data = metaProcessed;
             }
         } catch (error) {
-            error.reference = post.url;
+            (error as {reference?: unknown}).reference = post.url;
             throw error;
         }
     };

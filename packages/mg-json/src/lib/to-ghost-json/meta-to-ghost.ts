@@ -1,6 +1,7 @@
-import ObjectID from 'bson-objectid';
+import ObjectID from '../utils/object-id.js';
 import schema from '../utils/schema.js';
 import hydrate from './hydrate.js';
+import type {GhostResourceData, ToGhostJSONOptions} from '../types.js';
 /**
  * A resource might be a plain resource ready for import, or if it came from our migrate tooling,
  * probably an object with some metadata (like URL) and a `data` key with the resource fields
@@ -16,11 +17,11 @@ import hydrate from './hydrate.js';
  * We also need to ensure that each object has at least the bare minimum properties required for an import
  *
  */
-const removeMeta = resource => {
+const removeMeta = (resource: GhostResourceData): GhostResourceData => {
     return resource.data || resource;
 };
 
-let slugs = {};
+let slugs: Record<string, string[]> = {};
 
 export const resetSlugs = () => {
     slugs = {};
@@ -30,7 +31,7 @@ export const resetSlugs = () => {
 const GHOST_SLUG_MAX = 191;
 const DEDUP_SUFFIX_LENGTH = 25; // '-' + 24-char ObjectID
 
-const deduplicateSlugs = (obj, type) => {
+const deduplicateSlugs = (obj: GhostResourceData, type: string) => {
     if (!slugs[type]) {
         slugs[type] = [];
     }
@@ -48,7 +49,7 @@ const deduplicateSlugs = (obj, type) => {
     return obj;
 };
 
-const ensureValid = (resource, type, options) => {
+const ensureValid = (resource: GhostResourceData, type: string, options: ToGhostJSONOptions) => {
     let obj = removeMeta(resource);
 
     if (obj.slug) {
@@ -56,14 +57,14 @@ const ensureValid = (resource, type, options) => {
     }
 
     if (type in hydrate) {
-        obj = hydrate[type](obj, options);
+        obj = hydrate[type as keyof typeof hydrate](obj, options);
     }
 
     return obj;
 };
 
-const normalizeKey = key => {
-    let outputKey = null;
+const normalizeKey = (key: string) => {
+    let outputKey: string | null = null;
 
     if (schema.RESOURCES.includes(key)) {
         outputKey = key;
@@ -75,20 +76,20 @@ const normalizeKey = key => {
     return outputKey;
 };
 
-const normalizeValue = value => {
+const normalizeValue = (value: unknown): unknown[] => {
     if (!Array.isArray(value)) {
         value = [value];
     }
 
-    return value;
+    return value as unknown[];
 };
 
 /**
  * We expect an object with keys that match Ghost resources
  * Iterate over each key and return only ones that we recognise
  */
-export default (input, options) => {
-    return Object.entries(input).reduce((data, [inputKey, inputValue]) => {
+export default (input: GhostResourceData, options: ToGhostJSONOptions) => {
+    return Object.entries(input).reduce((data: GhostResourceData, [inputKey, inputValue]) => {
         let key = normalizeKey(inputKey);
         let entries = normalizeValue(inputValue);
 
@@ -97,7 +98,7 @@ export default (input, options) => {
             return data;
         }
 
-        data[key] = entries.map(entry => ensureValid(entry, key, options));
+        data[key] = entries.map(entry => ensureValid(entry as GhostResourceData, key, options));
 
         return data;
     }, {});

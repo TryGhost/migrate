@@ -1,20 +1,26 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {URL, fileURLToPath} from 'node:url';
 import toGhostJSON from '../lib/to-ghost-json/index.js';
+import type {GhostJSON, GhostResourceData, ToGhostJSONInput} from '../lib/types.js';
+import type ObjectID from '../lib/utils/object-id.js';
 
-const require = createRequire(import.meta.url);
-const singlePostOnlyFixture = require('./fixtures/single-post-only.json');
-const singlePostWithEmptyTagFixture = require('./fixtures/single-post-with-empty-tag.json');
-const singlePostAuthorFixture = require('./fixtures/single-post-author.json');
-const singlePostAuthorBadEmailFixture = require('./fixtures/single-post-author-bad-email.json');
-const singlePostAuthorLongSlugFixture = require('./fixtures/single-post-author-long-slug.json');
-const multiPostOnlyFixture = require('./fixtures/multi-post-only.json');
-const singlePostWithBadTagOrderFixture = require('./fixtures/single-post-with-bad-tag-order.json');
-const singlePostOnlyLongMetaFixture = require('./fixtures/single-post-only-long-meta.json');
-const singlePostOnlyMetaFixture = require('./fixtures/single-post-only-meta.json');
+const fixtures = fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url));
+const fixture = (name: string): ToGhostJSONInput => JSON.parse(readFileSync(join(fixtures, `${name}.json`), 'utf8'));
 
-const assertGhostPost = post => {
+const singlePostOnlyFixture = fixture('single-post-only');
+const singlePostWithEmptyTagFixture = fixture('single-post-with-empty-tag');
+const singlePostAuthorFixture = fixture('single-post-author');
+const singlePostAuthorBadEmailFixture = fixture('single-post-author-bad-email');
+const singlePostAuthorLongSlugFixture = fixture('single-post-author-long-slug');
+const multiPostOnlyFixture = fixture('multi-post-only');
+const singlePostWithBadTagOrderFixture = fixture('single-post-with-bad-tag-order');
+const singlePostOnlyLongMetaFixture = fixture('single-post-only-long-meta');
+const singlePostOnlyMetaFixture = fixture('single-post-only-meta');
+
+const assertGhostPost = (post: GhostResourceData) => {
     assert.equal(typeof post, 'object');
     assert.ok(post !== null);
     assert.ok(!('url' in post));
@@ -24,7 +30,7 @@ const assertGhostPost = post => {
     assert.ok('status' in post);
 };
 
-const assertGhostUser = user => {
+const assertGhostUser = (user: GhostResourceData) => {
     assert.equal(typeof user, 'object');
     assert.ok(user !== null);
     assert.ok(!('url' in user));
@@ -35,7 +41,7 @@ const assertGhostUser = user => {
     assert.ok('roles' in user);
 };
 
-const assertGhostTag = tag => {
+const assertGhostTag = (tag: GhostResourceData) => {
     assert.equal(typeof tag, 'object');
     assert.ok(tag !== null);
     assert.ok(!('url' in tag));
@@ -44,7 +50,7 @@ const assertGhostTag = tag => {
     assert.ok('name' in tag);
 };
 
-const assertGhostJSON = value => {
+const assertGhostJSON = (value: GhostJSON) => {
     assert.equal(typeof value, 'object');
     assert.ok(value !== null);
     assert.ok('meta' in value);
@@ -61,7 +67,7 @@ const assertGhostJSON = value => {
 
     // posts
     assert.ok(Array.isArray(value.data.posts));
-    value.data.posts.forEach(post => assertGhostPost(post));
+    value.data.posts!.forEach(post => assertGhostPost(post));
 
     // users
     assert.ok(Array.isArray(value.data.users));
@@ -111,20 +117,20 @@ describe('toGhostJSON', function () {
         const output = await toGhostJSON(singlePostOnlyFixture);
 
         assertGhostJSON(output);
-        assert.equal(output.data.posts.length, 1);
+        assert.equal(output.data.posts!.length, 1);
         assert.equal(output.data.tags.length, 2);
 
         assert.equal(output.data.users.length, 1);
         assert.equal(output.data.users[0].roles[0], 'Administrator');
 
         assert.equal(output.data.posts_authors.length, 1);
-        assert.deepEqual(output.data.posts_authors[0].post_id, output.data.posts[0].id);
+        assert.deepEqual(output.data.posts_authors[0].post_id, output.data.posts![0].id);
         assert.deepEqual(output.data.posts_authors[0].author_id, output.data.users[0].id);
 
         assert.equal(output.data.posts_tags.length, 2);
-        assert.deepEqual(output.data.posts_tags[0].post_id, output.data.posts[0].id);
+        assert.deepEqual(output.data.posts_tags[0].post_id, output.data.posts![0].id);
         assert.deepEqual(output.data.posts_tags[0].tag_id, output.data.tags[0].id);
-        assert.deepEqual(output.data.posts_tags[1].post_id, output.data.posts[0].id);
+        assert.deepEqual(output.data.posts_tags[1].post_id, output.data.posts![0].id);
         assert.deepEqual(output.data.posts_tags[1].tag_id, output.data.tags[1].id);
     });
 
@@ -152,8 +158,8 @@ describe('toGhostJSON', function () {
         const output = await toGhostJSON(input);
 
         assertGhostJSON(output);
-        assert.equal(output.data.posts.length, 1);
-        assert.equal(output.data.posts[0].title, 'This shit\u2019s cool');
+        assert.equal(output.data.posts!.length, 1);
+        assert.equal(output.data.posts![0].title, 'This shit’s cool');
     });
 
     it('Calculates relations with both post and users', async function () {
@@ -165,9 +171,9 @@ describe('toGhostJSON', function () {
     it('Posts in output have no author field (only users + posts_authors)', async function () {
         const output = await toGhostJSON(singlePostOnlyFixture);
 
-        assert.equal(output.data.posts.length, 1);
-        assert.ok(!('author' in output.data.posts[0]));
-        assert.ok(!('authors' in output.data.posts[0]));
+        assert.equal(output.data.posts!.length, 1);
+        assert.ok(!('author' in output.data.posts![0]));
+        assert.ok(!('authors' in output.data.posts![0]));
     });
 
     it('Single Co-Author (authors: undefined, author: person) is processed and post is not orphaned', async function () {
@@ -194,14 +200,14 @@ describe('toGhostJSON', function () {
         const output = await toGhostJSON(input);
 
         assertGhostJSON(output);
-        assert.equal(output.data.posts.length, 1);
-        assert.ok(!('author' in output.data.posts[0]));
-        assert.ok(!('authors' in output.data.posts[0]));
+        assert.equal(output.data.posts!.length, 1);
+        assert.ok(!('author' in output.data.posts![0]));
+        assert.ok(!('authors' in output.data.posts![0]));
         assert.equal(output.data.users.length, 1);
         assert.equal(output.data.users[0].slug, 'contributor-1');
         assert.equal(output.data.users[0].name, 'Contributor One');
         assert.equal(output.data.posts_authors.length, 1);
-        assert.deepEqual(output.data.posts_authors[0].post_id, output.data.posts[0].id);
+        assert.deepEqual(output.data.posts_authors[0].post_id, output.data.posts![0].id);
         assert.deepEqual(output.data.posts_authors[0].author_id, output.data.users[0].id);
     });
 
@@ -227,24 +233,26 @@ describe('toGhostJSON', function () {
         };
         const output = await toGhostJSON(input);
 
-        assert.equal(output.data.posts.length, 1);
-        assert.ok(!('author' in output.data.posts[0]));
-        assert.ok(!('authors' in output.data.posts[0]));
+        assert.equal(output.data.posts!.length, 1);
+        assert.ok(!('author' in output.data.posts![0]));
+        assert.ok(!('authors' in output.data.posts![0]));
         assert.equal(output.data.users.length, 2);
-        const slug = u => u.slug || (u.data && u.data.slug);
+        const slug = (u: GhostResourceData) => u.slug || (u.data && u.data.slug);
         const user1 = output.data.users.find(u => slug(u) === 'multi-contributor-1');
         const user2 = output.data.users.find(u => slug(u) === 'multi-contributor-2');
         assert.ok(user1 !== undefined);
         assert.ok(user2 !== undefined);
-        const name = u => u.name || (u.data && u.data.name);
+        const name = (u: GhostResourceData) => u.name || (u.data && u.data.name);
         assert.equal(name(user1), 'Contributor One');
         assert.equal(name(user2), 'Contributor Two');
         assert.equal(output.data.posts_authors.length, 2);
-        const postAuthors = output.data.posts_authors.filter(pa => pa.post_id.equals(output.data.posts[0].id));
+        const postAuthors = output.data.posts_authors.filter(pa =>
+            (pa.post_id as ObjectID).equals(output.data.posts![0].id as ObjectID)
+        );
         assert.equal(postAuthors.length, 2);
-        const userId = u => u.id || (u.data && u.data.id);
+        const userId = (u: GhostResourceData) => u.id || (u.data && u.data.id);
         const authorIds = postAuthors.map(pa => pa.author_id.toString()).sort();
-        assert.deepEqual(authorIds, [userId(user1), userId(user2)].map(id => id.toString()).sort());
+        assert.deepEqual(authorIds, [userId(user1!), userId(user2!)].map(id => id.toString()).sort());
     });
 
     it('Calculates relations across multiple posts', async function () {
@@ -273,7 +281,7 @@ describe('toGhostJSON', function () {
     it('Trims strings that are too long', async function () {
         const output = await toGhostJSON(singlePostOnlyLongMetaFixture);
 
-        assert.ok(output.data.posts[0].custom_excerpt.length <= 300);
+        assert.ok(output.data.posts![0].custom_excerpt.length <= 300);
         assert.ok(output.data.posts_meta[0].meta_description.length <= 500);
         assert.ok(output.data.posts_meta[0].feature_image_alt.length <= 125);
 
@@ -294,10 +302,10 @@ describe('toGhostJSON', function () {
         assert.equal(output.data.posts_meta[0].feature_image_caption, 'Caption text');
 
         // Data should not exist in `posts[0]`
-        assert.equal(output.data.posts[0].meta_title, undefined);
-        assert.equal(output.data.posts[0].meta_description, undefined);
-        assert.equal(output.data.posts[0].feature_image_alt, undefined);
-        assert.equal(output.data.posts[0].feature_image_caption, undefined);
+        assert.equal(output.data.posts![0].meta_title, undefined);
+        assert.equal(output.data.posts![0].meta_description, undefined);
+        assert.equal(output.data.posts![0].feature_image_alt, undefined);
+        assert.equal(output.data.posts![0].feature_image_caption, undefined);
     });
 
     it('Falls back to fake email if provided email is not valid', async function () {
@@ -317,7 +325,7 @@ describe('toGhostJSON', function () {
     });
 
     it('Resets slug deduplication state between calls', async function () {
-        const makeInput = slug => ({
+        const makeInput = (slug: string): ToGhostJSONInput => ({
             posts: [
                 {
                     url: 'https://example.com/post',
@@ -338,7 +346,7 @@ describe('toGhostJSON', function () {
         const output2 = await toGhostJSON(makeInput('post-2'));
 
         // Slugs in the second call should not be renamed
-        assert.equal(output2.data.posts[0].slug, 'post-2');
+        assert.equal(output2.data.posts![0].slug, 'post-2');
         assert.equal(output2.data.tags[0].slug, 'shared-tag');
         assert.equal(output2.data.users[0].slug, 'shared-author');
 
@@ -380,14 +388,14 @@ describe('toGhostJSON', function () {
         const output = await toGhostJSON(input);
 
         assertGhostJSON(output);
-        assert.equal(output.data.posts.length, 2);
+        assert.equal(output.data.posts!.length, 2);
 
-        const slug0 = output.data.posts[0].slug;
-        const slug1 = output.data.posts[1].slug;
+        const slug0 = output.data.posts![0].slug;
+        const slug1 = output.data.posts![1].slug;
 
-        assert.ok(slug0.length <= 191);
-        assert.ok(slug1.length <= 191);
+        assert.ok(slug0!.length <= 191);
+        assert.ok(slug1!.length <= 191);
         assert.notEqual(slug1, slug0);
-        assert.match(slug1, /^[a-z0-9-]+-[0-9a-f]{24}$/i);
+        assert.match(slug1!, /^[a-z0-9-]+-[0-9a-f]{24}$/i);
     });
 });
