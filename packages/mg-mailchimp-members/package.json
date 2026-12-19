@@ -43,6 +43,7 @@
     "typescript": "catalog:"
   },
   "dependencies": {
+    "@tryghost/errors": "catalog:",
     "@tryghost/mg-fs-utils": "workspace:*"
   }
 }

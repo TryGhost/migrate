@@ -908,6 +908,9 @@ importers:
 
   packages/mg-mailchimp-members:
     dependencies:
+      '@tryghost/errors':
+        specifier: 'catalog:'
+        version: 3.4.8
       '@tryghost/mg-fs-utils':
         specifier: workspace:*
         version: link:../mg-fs-utils

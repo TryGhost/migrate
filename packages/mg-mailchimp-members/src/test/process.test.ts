@@ -175,6 +175,34 @@ describe('Mailchimp Members CSV', () => {
         assert.equal(cleanedProcessed[0].email, 'c1@example.com');
         assert.equal(cleanedProcessed[0].created_at, '2018-02-05T19:28:22.000Z');
     });
+
+    it('Falls back to OPTIN_TIME when CONFIRM_TIME is invalid', async () => {
+        const csvContent = `Email,CONFIRM_TIME,OPTIN_TIME
+        c1@example.com,not a date,2018-02-05 19:28:22`;
+
+        const cleanedProcessed = await processData({
+            csvContent: csvContent,
+            includeUnsubscribed: false
+        });
+
+        assert.equal(cleanedProcessed[0].created_at, '2018-02-05T19:28:22.000Z');
+    });
+
+    it('Throws a clear error when every signup date is invalid', async () => {
+        const csvContent = `Email,CONFIRM_TIME,UNSUB_TIME
+        c1@example.com,not a date,2018-03-01 10:00:00`;
+
+        await assert.rejects(
+            processData({
+                csvContent: csvContent,
+                includeUnsubscribed: true
+            }),
+            {
+                name: 'ValidationError',
+                message: 'Invalid signup date for c1@example.com: not a date'
+            }
+        );
+    });
 });
 
 describe('Mailchimp Members segments', () => {

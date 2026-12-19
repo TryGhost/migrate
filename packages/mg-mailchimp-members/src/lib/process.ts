@@ -1,3 +1,4 @@
+import errors from '@tryghost/errors';
 import fsUtils from '@tryghost/mg-fs-utils';
 
 type memberObject = {
@@ -90,6 +91,30 @@ const segmentLabels = (columnName: string, value: unknown): string[] => {
         .filter(item => item);
 };
 
+// Use the first valid date from CONFIRM_TIME or OPTIN_TIME. If the row has
+// dates but none are valid, fail with the member's email rather than silently
+// stamping them with the import time.
+const signupDateFor = (member: any, email: string): string | null => {
+    const values = [member?.CONFIRM_TIME, member?.OPTIN_TIME].filter(Boolean);
+
+    for (const value of values) {
+        const date = new Date(value);
+
+        if (!Number.isNaN(date.getTime())) {
+            return date.toISOString();
+        }
+    }
+
+    if (values.length) {
+        throw new errors.ValidationError({
+            message: `Invalid signup date for ${email}: ${values.join(', ')}`,
+            context: {email, CONFIRM_TIME: member?.CONFIRM_TIME, OPTIN_TIME: member?.OPTIN_TIME}
+        });
+    }
+
+    return null;
+};
+
 const processData = async ({
     pathToCsv,
     csvContent,
@@ -161,10 +186,10 @@ const processData = async ({
             }
         }
 
-        if (member?.CONFIRM_TIME) {
-            newMember.created_at = new Date(member.CONFIRM_TIME).toISOString();
-        } else if (member?.OPTIN_TIME) {
-            newMember.created_at = new Date(member.OPTIN_TIME).toISOString();
+        const signupDate = signupDateFor(member, newMember.email);
+
+        if (signupDate) {
+            newMember.created_at = signupDate;
         }
 
         if (member?.UNSUB_TIME) {
