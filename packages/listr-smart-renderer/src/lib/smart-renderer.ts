@@ -3,13 +3,16 @@ import chalk from 'chalk';
 import cliTruncate from 'cli-truncate';
 import stripAnsi from 'strip-ansi';
 import {indentString, getSymbol, isDefined, taskNumber} from './utils.js';
+import type {SmartRendererOptions, SmartRendererTask} from './types.js';
+
+type Renderer = (tasks: SmartRendererTask[], options: SmartRendererOptions, level?: number) => string;
 
 const arrowRight = '→';
 const arrowDown = '↓';
 
-const dataRenderer = (data, prefix = '') => {
+const dataRenderer = (data: unknown, prefix = ''): string | undefined => {
     if (typeof data === 'string') {
-        data = stripAnsi(data.trim().split('\n').filter(Boolean).pop());
+        data = stripAnsi(data.trim().split('\n').filter(Boolean).pop()!);
 
         if (data === '') {
             data = undefined;
@@ -21,8 +24,8 @@ const dataRenderer = (data, prefix = '') => {
     }
 };
 
-const fullRenderer = (tasks, options, level = 0) => {
-    let output = [];
+const fullRenderer: Renderer = (tasks, options, level = 0) => {
+    let output: string[] = [];
 
     for (const task of tasks) {
         if (!task.title) {
@@ -56,9 +59,14 @@ const fullRenderer = (tasks, options, level = 0) => {
     return output.join('\n');
 };
 
-const summaryRenderer = (tasks, options, level = 0) => {
-    let output = [];
-    let states = {complete: [], failed: [], skipped: [], disabled: []};
+const summaryRenderer: Renderer = (tasks, options, level = 0) => {
+    let output: string[] = [];
+    let states: Record<'complete' | 'failed' | 'skipped' | 'disabled', SmartRendererTask[]> = {
+        complete: [],
+        failed: [],
+        skipped: [],
+        disabled: []
+    };
 
     tasks.forEach((task, index) => {
         if (!task.title) {
@@ -117,18 +125,23 @@ const summaryRenderer = (tasks, options, level = 0) => {
     return output.join('\n');
 };
 
-const renderHelper = (tasks, options, level = 0) => {
+const renderHelper: Renderer = (tasks, options, level = 0) => {
     // Decide which renderer we want to use
-    const renderer = tasks.length > options.maxFullTasks ? summaryRenderer : fullRenderer;
+    const renderer = tasks.length > options.maxFullTasks! ? summaryRenderer : fullRenderer;
     return renderer(tasks, options, level);
 };
 
-const render = (tasks, options, level = 0) => {
+const render = (tasks: SmartRendererTask[], options: SmartRendererOptions, level = 0): void => {
     logUpdate(renderHelper(tasks, options, level));
 };
 
 class SmartRenderer {
-    constructor(tasks, options) {
+    _tasks: SmartRendererTask[];
+    _mode: string;
+    _options: SmartRendererOptions;
+    _id?: ReturnType<typeof setInterval>;
+
+    constructor(tasks: SmartRendererTask[], options?: SmartRendererOptions) {
         this._tasks = tasks;
         this._mode = 'full';
         this._options = Object.assign(
@@ -140,7 +153,7 @@ class SmartRenderer {
         );
     }
 
-    render() {
+    render(): void {
         if (this._id) {
             // Do not render if we are already rendering
             return;
@@ -151,7 +164,7 @@ class SmartRenderer {
         }, 100);
     }
 
-    end(err) {
+    end(err?: Error): void {
         if (this._id) {
             clearInterval(this._id);
             this._id = undefined;

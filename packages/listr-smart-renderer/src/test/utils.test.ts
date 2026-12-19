@@ -3,10 +3,10 @@ import {describe, it} from 'node:test';
 import {taskNumber} from '../lib/utils.js';
 
 describe('Task Number', function () {
-    let index;
-    let tasks;
+    let index: number;
+    let tasks: unknown[];
 
-    const taskNumberShouldEql = result => {
+    const taskNumberShouldEql = (result: string) => {
         return assert.equal(taskNumber(index, tasks), result);
     };
 

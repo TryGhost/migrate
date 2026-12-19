@@ -8,15 +8,23 @@
   },
   "author": "Ghost Foundation",
   "license": "MIT",
-  "main": "index.js",
+  "main": "build/index.js",
   "type": "module",
+  "types": "./build/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "source": "./src/index.ts",
+      "default": "./build/index.js"
+    }
+  },
   "scripts": {
-    "dev": "echo \"Implement me!\"",
-    "test": "node --test 'test/**/*.test.js'"
+    "build": "tsc --build",
+    "test": "c8 --src src --all --check-coverage --100 --exclude '**/test/**' --exclude '**/*.d.ts' node --test 'build/test/**/*.test.js'",
+    "test:local": "pnpm build && pnpm test"
   },
   "files": [
-    "index.js",
-    "lib"
+    "build"
   ],
   "keywords": [
     "listr",
@@ -25,7 +33,13 @@
     "summary"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./build/index.d.ts",
+        "default": "./build/index.js"
+      }
+    }
   },
   "dependencies": {
     "chalk": "catalog:",
@@ -36,5 +50,10 @@
     "log-symbols": "7.0.1",
     "log-update": "catalog:",
     "strip-ansi": "7.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "c8": "catalog:",
+    "typescript": "catalog:"
   }
 }
