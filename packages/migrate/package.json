@@ -10,25 +10,27 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "migrate": "./bin/cli.js"
+    "migrate": "./build/bin/cli.js"
   },
   "scripts": {
     "dev": "migrate",
     "migrate": "migrate",
-    "test": "node --test 'test/**/*.test.js'"
+    "build": "tsc --build",
+    "test": "c8 --src src --all --check-coverage --100 --exclude '**/test/**' --exclude '**/*.d.ts' node --test 'build/test/**/*.test.js'",
+    "test:local": "pnpm build && pnpm test"
   },
   "files": [
-    "bin",
-    "lib",
-    "commands",
-    "sources",
-    "index.js"
+    "build",
+    "!build/test"
   ],
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
-    "nock": "catalog:"
+    "@types/node": "catalog:",
+    "c8": "catalog:",
+    "nock": "catalog:",
+    "typescript": "catalog:"
   },
   "dependencies": {
     "@tryghost/listr-smart-renderer": "workspace:*",
