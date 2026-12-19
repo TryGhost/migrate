@@ -1,22 +1,23 @@
 import fsUtils from '@tryghost/mg-fs-utils';
+import type {SubstackMemberRow, SubstackMembersContext, SubstackSubscriberRow} from './types.js';
 
 const parseCSV = fsUtils.csv.parseCSV;
 
-export default async ctx => {
+export default async (ctx: SubstackMembersContext): Promise<SubstackMemberRow[]> => {
     const {options} = ctx;
 
     if (options.subs) {
         options.hasSubscribers = true;
     }
 
-    let subscribers = [];
+    let subscribers: SubstackSubscriberRow[] = [];
 
     // Grab the main file "signups"
-    let parsed = await parseCSV(options.pathToFile);
+    let parsed = await parseCSV<SubstackMemberRow>(options.pathToFile);
 
     if (options.hasSubscribers) {
         // Grab the "subscribers" file if option is passed
-        subscribers = await parseCSV(options.subs);
+        subscribers = await parseCSV<SubstackSubscriberRow>(options.subs as string);
     }
 
     parsed = parsed.map(signup => {

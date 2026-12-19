@@ -1,17 +1,33 @@
-const processCompGift = (member, {thresholdYearOrDate, beforeThreshold}) => {
+import type {
+    SubstackCompGiftThreshold,
+    SubstackMember,
+    SubstackMemberRow,
+    SubstackMembers,
+    SubstackMembersContext,
+    SubstackMembersOptions
+} from './types.js';
+
+/** A member while it is being processed, before its labels are joined into a string */
+type ProcessingMember = Omit<SubstackMember, 'labels'> & {labels: string[]};
+
+const processCompGift = (
+    member: ProcessingMember,
+    {thresholdYearOrDate, beforeThreshold}: SubstackCompGiftThreshold
+): ProcessingMember => {
     const sType = member.type;
     const thresholdDate =
-        typeof thresholdYearOrDate?.getMonth === 'function'
-            ? thresholdYearOrDate
-            : new Date().setFullYear(new Date().getFullYear() + thresholdYearOrDate);
+        typeof (thresholdYearOrDate as Date)?.getMonth === 'function'
+            ? (thresholdYearOrDate as Date)
+            : new Date().setFullYear(new Date().getFullYear() + (thresholdYearOrDate as number));
 
-    if (new Date(member.expiry) > thresholdDate) {
+    if (new Date(member.expiry as Date) > thresholdDate) {
+        const expiry = member.expiry as Date;
         member.type = 'comp';
         member.complimentary_plan = true;
         member.stripe_customer_id = null;
-        member.note = `Substack expiry date: ${member.expiry.toISOString()}`;
+        member.note = `Substack expiry date: ${expiry.toISOString()}`;
         member.info = `${sType} member after threshold - importing as complimentary: ${member.email}`;
-        member.labels = [`exp-${member.expiry.getFullYear()}-${('00' + (member.expiry.getMonth() + 1)).slice(-2)}`];
+        member.labels = [`exp-${expiry.getFullYear()}-${('00' + (expiry.getMonth() + 1)).slice(-2)}`];
     } else if (beforeThreshold === 'none') {
         member.type = 'skip';
         member.info = `${sType} member below threshold - skipping: ${member.email}`;
@@ -26,8 +42,9 @@ const processCompGift = (member, {thresholdYearOrDate, beforeThreshold}) => {
     return member;
 };
 
-const processOptions = (member, options) => {
-    const {comp, gift} = options;
+const processOptions = (member: ProcessingMember, options: SubstackMembersOptions): SubstackMember => {
+    const comp = options.comp as SubstackCompGiftThreshold;
+    const gift = options.gift as SubstackCompGiftThreshold;
 
     if (member.type === 'skip') {
         return member;
@@ -35,27 +52,27 @@ const processOptions = (member, options) => {
 
     if (member.type === 'comp') {
         member = processCompGift(member, comp);
-        member.labels.push(options.compLabel);
+        member.labels.push(options.compLabel as string);
     } else if (member.type === 'gift') {
         member = processCompGift(member, gift);
-        member.labels.push(options.giftLabel);
+        member.labels.push(options.giftLabel as string);
     } else if (member.type === 'paid') {
-        member.labels.push(options.paidLabel);
+        member.labels.push(options.paidLabel as string);
     } else if (member.type === 'ios_app') {
         member = processCompGift(member, comp);
         member.labels.push('substack-ios');
     } else {
-        member.labels.push(options.freeLabel);
+        member.labels.push(options.freeLabel as string);
     }
 
     // Combine the array of labels into a comma-separated string
-    member.labels = member.labels.join(', ');
+    (member as SubstackMember).labels = member.labels.join(', ');
 
-    return member;
+    return member as SubstackMember;
 };
 
-const processMember = (sMember, options) => {
-    let member = {
+const processMember = (sMember: SubstackMemberRow, options: SubstackMembersOptions): SubstackMember => {
+    let member: ProcessingMember = {
         email: sMember.email,
         // Substack exports email subscriptions preferences the opposite way of how we need it
         subscribed_to_emails: sMember.email_disabled === 'true' ? false : true,
@@ -88,35 +105,34 @@ const processMember = (sMember, options) => {
     return processOptions(member, options);
 };
 
-export const parseCompGift = val => {
+export function parseCompGift(val: string | SubstackCompGiftThreshold): SubstackCompGiftThreshold;
+export function parseCompGift(
+    val: string | SubstackCompGiftThreshold | undefined
+): SubstackCompGiftThreshold | undefined;
+export function parseCompGift(val: string | SubstackCompGiftThreshold | undefined) {
     if (typeof val !== 'string') {
         return val;
     }
 
     let [yearsOrDate, before] = val.split(':');
+    let thresholdYearOrDate: number | Date;
 
-    try {
-        if (yearsOrDate.length >= 4) {
-            yearsOrDate = new Date(yearsOrDate.replace(/([0-9]{4})([0-9]{2})([0-9]{2})/, `$1-$2-$3T12:00:00+0000`));
-        } else {
-            yearsOrDate = parseInt(yearsOrDate);
-        }
-    } catch (error) {
-        // eslint-disable-next-line no-console
-        console.log(
-            'Failed to parse passed in date/years for threshold, falling back to 10. Ensure the correct format'
-        );
-        yearsOrDate = 10;
+    if (yearsOrDate.length >= 4) {
+        thresholdYearOrDate = new Date(yearsOrDate.replace(/([0-9]{4})([0-9]{2})([0-9]{2})/, `$1-$2-$3T12:00:00+0000`));
+    } else {
+        thresholdYearOrDate = parseInt(yearsOrDate);
     }
+
     return {
-        thresholdYearOrDate: yearsOrDate,
+        thresholdYearOrDate,
         beforeThreshold: before
     };
-};
+}
 
-export default async (input, ctx) => {
+export default async (input: SubstackMemberRow[], ctx: SubstackMembersContext): Promise<SubstackMembers> => {
     const {options} = ctx;
-    ctx.logs = [];
+    const logs: NonNullable<SubstackMembersContext['logs']> = [];
+    ctx.logs = logs;
 
     if (options.subs) {
         options.hasSubscribers = true;
@@ -135,14 +151,14 @@ export default async (input, ctx) => {
     //   paid: [{},{},...],
     //   skip: [{},{},...],
     // }
-    const output = processed.reduce(function reduceByType(acc, obj) {
+    const output = processed.reduce(function reduceByType(acc: SubstackMembers, obj) {
         let key = obj.type;
         if (!acc[key]) {
             acc[key] = [];
         }
         if (obj.info) {
             // write all changes done into our logs
-            ctx.logs.push({
+            logs.push({
                 info: obj.info,
                 member: obj.email,
                 expiry: obj.expiry

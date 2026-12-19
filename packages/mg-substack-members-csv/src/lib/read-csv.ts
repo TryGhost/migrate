@@ -1,15 +1,15 @@
 import {existsSync} from 'node:fs';
 import errors from '@tryghost/errors';
 import fsUtils from '@tryghost/mg-fs-utils';
+import type {SubstackMemberRow, SubstackMemberStats} from './types.js';
+
 const parseCSV = fsUtils.csv.parseCSV;
 
 /**
  * Get basic stats on a Substack members CSV file
- * @param {object} data
- * @param {string} data.csvPath path to CSV file
- * @returns {object}
+ * @param args.csvPath path to CSV file
  */
-const memberStats = async (args = {}) => {
+const memberStats = async (args: {csvPath?: string} = {}): Promise<SubstackMemberStats> => {
     const {csvPath} = args;
 
     if (typeof csvPath !== 'string') {
@@ -28,10 +28,14 @@ const memberStats = async (args = {}) => {
         throw new errors.BadRequestError({message: 'File not valid'});
     }
 
-    let csvData = await parseCSV(csvPath);
+    let csvData = await parseCSV<SubstackMemberRow>(csvPath);
 
-    const hasSubscription = csvData.filter(value => value.active_subscription.toLowerCase() === 'true').length;
-    const noSubscription = csvData.filter(value => value.active_subscription.toLowerCase() !== 'true').length;
+    const hasSubscription = csvData.filter(
+        value => (value.active_subscription as string).toLowerCase() === 'true'
+    ).length;
+    const noSubscription = csvData.filter(
+        value => (value.active_subscription as string).toLowerCase() !== 'true'
+    ).length;
 
     return {
         allMembers: csvData.length,

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
+import {URL, fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {memberStats} from '../index.js';
 import errors from '@tryghost/errors';
 import {getError} from './lib/no-error-thrown-error.js';
-const __dirname = new URL('.', import.meta.url).pathname;
+
+const __dirname = fileURLToPath(new URL('../../src/test/', import.meta.url));
 
 describe('Substack member CSV stats', function () {
     it('Count members with active subscriptions', async function () {
