@@ -1,4 +1,6 @@
-const free = [
+import type {SubstackMemberRow} from '../../lib/types.js';
+
+const free: SubstackMemberRow[] = [
     {
         email: 'herroooo@substack.com',
         active_subscription: 'true',
@@ -190,7 +192,7 @@ const free = [
     }
 ];
 
-const subscribed = [
+const subscribed: SubstackMemberRow[] = [
     {
         email: 'herroooo@substack.com',
         active_subscription: 'true',
