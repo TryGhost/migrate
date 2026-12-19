@@ -1,4 +1,12 @@
-const processOptions = (member, options) => {
+import type {
+    CuratedMember,
+    CuratedMemberRow,
+    CuratedMembers,
+    CuratedMembersContext,
+    CuratedMembersOptions
+} from './types.js';
+
+const processOptions = (member: CuratedMember, options: CuratedMembersOptions) => {
     if (options.freeLabel) {
         member.labels = options.freeLabel;
     }
@@ -6,10 +14,10 @@ const processOptions = (member, options) => {
     return member;
 };
 
-const processMember = (sMember, options) => {
+const processMember = (sMember: CuratedMemberRow, options: CuratedMembersOptions) => {
     const createdAtDate = sMember['Subscribed at'] ? new Date(sMember['Subscribed at']) : new Date();
 
-    let member = {
+    let member: CuratedMember = {
         email: sMember['Email Address'],
         subscribed_to_emails: true,
         complimentary_plan: false,
@@ -22,24 +30,16 @@ const processMember = (sMember, options) => {
     return processOptions(member, options);
 };
 
-export default async (input, ctx) => {
+export default async (input: CuratedMemberRow[], ctx: CuratedMembersContext): Promise<CuratedMembers> => {
     const {options} = ctx;
     ctx.logs = [];
 
     const processed = await input.map(member => processMember(member, options));
 
-    const output = processed.reduce(function reduceByType(acc, obj) {
+    const output = processed.reduce(function reduceByType(acc: CuratedMembers, obj) {
         let key = obj.type;
         if (!acc[key]) {
             acc[key] = [];
-        }
-        if (obj.info) {
-            // write all changes done into our logs
-            ctx.logs.push({
-                info: obj.info,
-                member: obj.email,
-                expiry: obj.expiry
-            });
         }
         acc[key].push(obj);
         return acc;
