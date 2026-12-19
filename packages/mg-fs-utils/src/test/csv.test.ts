@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {describe, it, afterEach} from 'node:test';
-import {URL} from 'node:url';
+import {URL, fileURLToPath} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import {Readable} from 'node:stream';
 import csv from '../lib/csv.js';
 
-const __dirname = new URL('.', import.meta.url).pathname;
+const __dirname = fileURLToPath(new URL('../../src/test/', import.meta.url));
 
 describe('Parse CSV', function () {
     it('Reads a simple comma separated file list with default options', async function () {
@@ -39,7 +39,6 @@ describe('Parse CSV', function () {
         const pathToFile = path.join(__dirname, '/fixtures/example.csv');
 
         const result = await csv.parseCSV(pathToFile, {
-            skip_lines_with_error: true,
             columns: false,
             skip_empty_lines: true
         });
@@ -52,16 +51,16 @@ describe('Parse CSV', function () {
     });
 
     it('Rejects when file does not exist', async function () {
-        await assert.rejects(csv.parseCSV('/nonexistent/path/file.csv'), err => {
+        await assert.rejects(csv.parseCSV('/nonexistent/path/file.csv'), (err: any) => {
             assert.equal(err.code, 'ENOENT');
             return true;
         });
     });
 
-    it('Rejects when CSV has parse errors and skip_lines_with_error is false', async function () {
+    it('Rejects when CSV has parse errors and skip_records_with_error is false', async function () {
         const pathToFile = path.join(__dirname, '/fixtures/malformed.csv');
 
-        await assert.rejects(csv.parseCSV(pathToFile, {columns: true, skip_lines_with_error: false}), err => {
+        await assert.rejects(csv.parseCSV(pathToFile, {columns: true, skip_records_with_error: false}), (err: any) => {
             assert.ok(err.message);
             return true;
         });
@@ -129,11 +128,11 @@ describe('Stream CSV rows', function () {
         );
     });
 
-    it('Rejects parse errors when skip_lines_with_error is false', async function () {
+    it('Rejects parse errors when skip_records_with_error is false', async function () {
         await assert.rejects(async () => {
             for await (const row of csv.streamRows(path.join(__dirname, '/fixtures/malformed.csv'), {
                 columns: true,
-                skip_lines_with_error: false
+                skip_records_with_error: false
             })) {
                 assert.fail(`Unexpected row ${row}`);
             }
@@ -261,7 +260,7 @@ describe('Format JSON to CSV', function () {
     });
 
     it('returns empty string for non-array data', function () {
-        const result = csv.jsonToCSV('not an array');
+        const result = csv.jsonToCSV('not an array' as any);
         assert.equal(result, '');
     });
 
@@ -346,7 +345,7 @@ describe('Format JSON to CSV', function () {
 });
 
 describe('writeCSV', function () {
-    let tmpDir;
+    let tmpDir: string;
 
     afterEach(function () {
         if (tmpDir && fs.existsSync(tmpDir)) {
@@ -393,7 +392,7 @@ describe('writeCSV', function () {
         const conflictDir = path.join(tmpDir, 'output.csv');
         fs.mkdirSync(conflictDir);
 
-        await assert.rejects(csv.writeCSV('data', tmpDir, 'output.csv'), err => {
+        await assert.rejects(csv.writeCSV('data', tmpDir, 'output.csv'), (err: any) => {
             assert.ok(err.message.includes('Could not create CSV file'));
             return true;
         });

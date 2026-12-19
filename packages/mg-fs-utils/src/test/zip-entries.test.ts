@@ -4,10 +4,10 @@ import {mkdtemp, readdir, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import AdmZip from 'adm-zip';
-import zip from '../lib/zip.js';
+import zip, {type ZipEntry} from '../lib/zip.js';
 
 /** Write a zip of `[name, contents]` pairs; names ending in `/` are directories. AdmZip stores them sorted by name. */
-async function makeZip(path, files) {
+async function makeZip(path: string, files: [string, (string | null)?][]) {
     const archive = new AdmZip();
     for (const [name, contents] of files) {
         archive.addFile(name, Buffer.from(contents ?? ''));
@@ -16,8 +16,8 @@ async function makeZip(path, files) {
     return path;
 }
 
-async function collect(iterable) {
-    const result = [];
+async function collect(iterable: AsyncIterable<ZipEntry>) {
+    const result: Record<string, unknown>[] = [];
     for await (const entry of iterable) {
         result.push({
             name: entry.name,
@@ -34,7 +34,7 @@ async function nestedTempDirs() {
 }
 
 describe('Zip entries', function () {
-    let directory;
+    let directory: string;
 
     before(async function () {
         directory = await mkdtemp(join(tmpdir(), 'zip-entries-test-'));
@@ -157,7 +157,7 @@ describe('Zip entries', function () {
             ['posts/1.first.csv', 'stats']
         ]);
 
-        const seen = [];
+        const seen: string[] = [];
         const entries = await collect(
             zip.entries(path, {
                 filter: entry => {
@@ -224,7 +224,7 @@ describe('Zip entries', function () {
         await writeFile(invalid, 'not a zip');
 
         for (const path of [join(directory, 'missing.zip'), invalid]) {
-            await assert.rejects(collect(zip.entries(path)), error => {
+            await assert.rejects(collect(zip.entries(path)), (error: any) => {
                 assert.equal(error.errorType, 'InternalServerError');
                 assert.match(error.message, /^Unable to read zip file /);
                 return true;

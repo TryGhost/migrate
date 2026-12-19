@@ -21,7 +21,7 @@ export interface FileCache {
     tmpDir: string;
     resolveFileName(basePath: string, folder: string): ResolvedFileName;
     writeContentFile(buffer: Buffer, options: WriteContentOptions): Promise<string>;
-    emptyCurrentCacheDir(): Promise<void>;
+    emptyCurrentCacheDir(): Promise<unknown>;
     hasFile?(path: string, location?: string): boolean;
     writeTmpFileSync?(content: string, path: string, createDir?: boolean): void;
 }

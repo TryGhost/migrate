@@ -3,9 +3,9 @@ import {describe, it, before, after} from 'node:test';
 import {readZipEntries} from '../lib/read-zip.js';
 import {execSync} from 'node:child_process';
 import {unlink} from 'node:fs';
-import {URL} from 'node:url';
+import {URL, fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-const __dirname = new URL('.', import.meta.url).pathname;
+const __dirname = fileURLToPath(new URL('../../src/test/', import.meta.url));
 const inputPath = join(__dirname, '/fixtures/read-zip/');
 const inputZipPath = join(__dirname, '/fixtures/posts.zip');
 const doubleInputZipPath = join(__dirname, '/fixtures/posts-double.zip');
@@ -52,7 +52,7 @@ describe('Read Zip', function () {
     });
 
     it('Throws when no zip path is provided', async function () {
-        await assert.rejects(readZipEntries(), err => {
+        await assert.rejects(readZipEntries(), (err: any) => {
             assert.ok(err.message.includes('No zip path provided'));
             return true;
         });

@@ -3,21 +3,45 @@ import {tmpdir} from 'node:os';
 import {createWriteStream} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {pipeline} from 'node:stream/promises';
+import type {Readable} from 'node:stream';
 import AdmZip from 'adm-zip';
-import yauzl from 'yauzl';
+import yauzl, {type Entry, type ZipFile} from 'yauzl';
 import {ensureDirSync, remove, ensureFileSync} from 'fs-extra';
 import zip from '@tryghost/zip';
 import errors from '@tryghost/errors';
 
-const _private = {};
+/** An entry of a zip read with `read()`. */
+export interface ZipReadEntry {
+    entryName: string;
+    isDirectory: boolean;
+    getData(): Buffer;
+}
 
-_private.openZipForRead = zipPath => {
-    return AdmZip(zipPath);
+/** An entry of a zip streamed with `entries()`. */
+export interface ZipEntry {
+    name: string;
+    path: string;
+    isDirectory: boolean;
+    size: number;
+    read(): Promise<Buffer>;
+    stream(): Promise<Readable>;
+}
+
+export interface ZipEntriesOptions {
+    filter?: (entry: ZipEntry) => boolean;
+}
+
+type ZipLayout = {nested: Entry; prefix?: undefined} | {nested?: undefined; prefix: string};
+
+const _private = {
+    openZipForRead(zipPath: string | Buffer): {getEntries(): ZipReadEntry[]} {
+        return AdmZip(zipPath);
+    }
 };
 
-const isJunk = name => /^__MACOSX(?:\/|$)/.test(name) || /(?:^|\/)\.DS_Store$/.test(name);
+const isJunk = (name: string) => /^__MACOSX(?:\/|$)/.test(name) || /(?:^|\/)\.DS_Store$/.test(name);
 
-const openZip = async zipPath => {
+const openZip = async (zipPath: string): Promise<ZipFile> => {
     try {
         // Some exporters (Medium's among them) record every uncompressed size as 0, so yauzl's check would reject
         // every entry; the deflate stream ends the data on its own, so read what it holds instead.
@@ -31,10 +55,10 @@ const openZip = async zipPath => {
  * Scan the central directory (names only, no file data) for the layout `read()` normalises:
  * a single top-level directory to strip, or a single nested zip to read instead.
  */
-const scanLayout = async (zipfile, unwrap) => {
+const scanLayout = async (zipfile: ZipFile, unwrap: boolean): Promise<ZipLayout> => {
     let count = 0;
-    let only = null;
-    let prefix;
+    let only: Entry | null = null;
+    let prefix: string | null | undefined;
     for await (const entry of zipfile.eachEntry()) {
         const name = entry.fileName;
         if (isJunk(name)) {
@@ -52,10 +76,14 @@ const scanLayout = async (zipfile, unwrap) => {
     return {prefix: prefix ?? ''};
 };
 
-async function* readEntries(zipPath, filter, unwrap) {
-    let layout;
+async function* readEntries(
+    zipPath: string,
+    filter: ZipEntriesOptions['filter'],
+    unwrap: boolean
+): AsyncGenerator<ZipEntry> {
+    let layout: ZipLayout;
     const scan = await openZip(zipPath);
-    let nestedDir;
+    let nestedDir: string | undefined;
     try {
         layout = await scanLayout(scan, unwrap);
         if (layout.nested) {
@@ -81,19 +109,19 @@ async function* readEntries(zipPath, filter, unwrap) {
     const zipfile = await openZip(zipPath);
     try {
         for await (const raw of zipfile.eachEntry()) {
-            const name = raw.fileName.slice(layout.prefix.length);
+            const name = raw.fileName.slice(layout.prefix!.length);
             if (isJunk(raw.fileName) || !name) {
                 continue;
             }
             const stream = () => zipfile.openReadStreamPromise(raw);
-            const entry = {
+            const entry: ZipEntry = {
                 name,
                 path: raw.fileName,
                 isDirectory: raw.fileName.endsWith('/'),
                 size: raw.uncompressedSize,
                 stream,
                 read: async () => {
-                    const chunks = [];
+                    const chunks: Buffer[] = [];
                     for await (const chunk of await stream()) {
                         chunks.push(chunk);
                     }
@@ -120,17 +148,17 @@ async function* readEntries(zipPath, filter, unwrap) {
  * exports), `read()` resolves to the entry's contents as a Buffer and `stream()` to a Readable of them. Call
  * `read()` or `stream()` before the iteration finishes; the archive is closed when it does.
  *
- * @param {String} zipPath - path to the zip file
- * @param {Object} [options]
- * @param {Function} [options.filter] - called with each entry; return false to skip it
+ * @param zipPath - path to the zip file
+ * @param options.filter - called with each entry; return false to skip it
  */
-const entries = (zipPath, {filter} = {}) => readEntries(zipPath, filter, true);
+const entries = (zipPath: string, {filter}: ZipEntriesOptions = {}): AsyncGenerator<ZipEntry> =>
+    readEntries(zipPath, filter, true);
 
 /**
  * Read a Zip File
  * - Flattens the structure if there's one top-level directory, so we only get the files inside
  */
-const read = (zipPath, callback) => {
+const read = (zipPath: string, callback: (entryName: string, zipEntry: ZipReadEntry) => void): void => {
     let zip; // eslint-disable-line no-shadow
     try {
         zip = _private.openZipForRead(zipPath);
@@ -170,7 +198,11 @@ const read = (zipPath, callback) => {
     });
 };
 
-const write = async (zipPath, contentFolder, fileName) => {
+const write = async (
+    zipPath: string,
+    contentFolder: string,
+    fileName?: string
+): Promise<{path: string; size: number}> => {
     // Ensure the directory we want to write to exists
     ensureDirSync(zipPath);
 
@@ -179,7 +211,7 @@ const write = async (zipPath, contentFolder, fileName) => {
     return await zip.compress(contentFolder, outputPath);
 };
 
-const deleteFile = async fileToDelete => {
+const deleteFile = async (fileToDelete: string): Promise<void> => {
     ensureFileSync(fileToDelete);
 
     return await remove(fileToDelete);

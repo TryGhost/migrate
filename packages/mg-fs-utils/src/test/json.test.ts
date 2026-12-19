@@ -13,7 +13,7 @@ after(async function () {
     await rm(directory, {recursive: true, force: true});
 });
 
-async function collect(input, options) {
+async function collect(input: string | Readable, options?: {path?: string[]}) {
     const items = [];
     for await (const item of json.streamArray(input, options)) {
         items.push(item);
@@ -22,7 +22,7 @@ async function collect(input, options) {
 }
 
 /** A stream of `text` as one-byte chunks, so every token and character is split across chunks. */
-const byteStream = text => Readable.from([...Buffer.from(text)].map(byte => Buffer.from([byte])));
+const byteStream = (text: string) => Readable.from([...Buffer.from(text)].map(byte => Buffer.from([byte])));
 
 const items = [
     {
@@ -92,7 +92,7 @@ describe('Stream JSON array items', function () {
     });
 
     it('Rejects input without an array at the path', async function () {
-        const read = (text, path) => collect(Readable.from([text]), {path});
+        const read = (text: string, path?: string[]) => collect(Readable.from([text]), {path});
 
         await assert.rejects(read('{"a": 1}'), /^SyntaxError: Expected an array at the top level at position 0$/);
         await assert.rejects(read(''), /Expected an array at the top level at position 0/);
@@ -110,7 +110,7 @@ describe('Stream JSON array items', function () {
     });
 
     it('Rejects malformed JSON with its position', async function () {
-        const read = (text, path = ['data']) => collect(Readable.from([text]), {path});
+        const read = (text: string, path = ['data']) => collect(Readable.from([text]), {path});
 
         await assert.rejects(read('[1 2]', []), /Unexpected '2' at position 3/);
         await assert.rejects(read('[1,]', []), /Unexpected '\]' at position 3/);
@@ -131,7 +131,7 @@ describe('Stream JSON array items', function () {
     });
 
     it('Rejects an item that is not valid JSON, after yielding the items before it', async function () {
-        const read = [];
+        const read: unknown[] = [];
         await assert.rejects(async () => {
             for await (const item of json.streamArray(Readable.from(['[{"a": 1}, {"a": tru}]']))) {
                 read.push(item);

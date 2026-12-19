@@ -122,7 +122,7 @@ const processData = async ({
     segments,
     includeUnsubscribed = false
 }: processDataOptions) => {
-    const csvData = csvContent ? await fsUtils.csv.parseString(csvContent) : await fsUtils.csv.parseCSV(pathToCsv);
+    const csvData = csvContent ? await fsUtils.csv.parseString(csvContent) : await fsUtils.csv.parseCSV(pathToCsv!);
     const segmentColumns = normalizeSegments(segments);
 
     let theMembers: memberObject[] = [];

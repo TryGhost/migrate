@@ -1,26 +1,27 @@
 import {createReadStream} from 'node:fs';
+import type {Readable} from 'node:stream';
 import {StringDecoder} from 'node:string_decoder';
 
 // A byte order mark between tokens is skipped like whitespace.
 const WHITESPACE = new Set([' ', '\t', '\n', '\r', '﻿']);
 const PRIMITIVE_END = new Set([',', ']', '}', ' ', '\t', '\n', '\r']);
-const CLOSER = {'{': '}', '[': ']'};
+const CLOSER: Record<string, string> = {'{': '}', '[': ']'};
 
 /** Pulls decoded text from a stream and scans JSON values out of it, holding only the text not yet consumed. */
 class Scanner {
-    #chunks;
+    #chunks: AsyncIterator<string | Buffer>;
     #decoder = new StringDecoder('utf8');
     // Characters dropped from the front of `text`, so errors can give positions in the whole input.
     #dropped = 0;
     text = '';
     pos = 0;
 
-    constructor(source) {
+    constructor(source: AsyncIterable<string | Buffer>) {
         this.#chunks = source[Symbol.asyncIterator]();
     }
 
     /** Append the next chunk to `text`. False once the input has ended. */
-    async #fill() {
+    async #fill(): Promise<boolean> {
         const {value, done} = await this.#chunks.next();
         if (done) {
             return false;
@@ -30,22 +31,22 @@ class Scanner {
     }
 
     /** Drop the first `count` characters of `text`, which have been consumed. */
-    #drop(count) {
+    #drop(count: number) {
         this.text = this.text.slice(count);
         this.pos -= count;
         this.#dropped += count;
     }
 
-    error(message) {
+    error(message: string): SyntaxError {
         return new SyntaxError(`${message} at position ${this.#dropped + this.pos}`);
     }
 
-    unexpected(found) {
+    unexpected(found: string | null): SyntaxError {
         return this.error(found === null ? 'Unexpected end of JSON' : `Unexpected '${found}'`);
     }
 
     /** Skip whitespace and return the next character without consuming it, or null at the end of the input. */
-    async peek() {
+    async peek(): Promise<string | null> {
         for (;;) {
             while (this.pos < this.text.length) {
                 if (!WHITESPACE.has(this.text[this.pos])) {
@@ -61,7 +62,7 @@ class Scanner {
     }
 
     /** Consume `char`, which must be the next non-whitespace character. */
-    async expect(char) {
+    async expect(char: string): Promise<void> {
         const found = await this.peek();
         if (found !== char) {
             throw this.unexpected(found);
@@ -74,7 +75,9 @@ class Scanner {
      * otherwise the value is skipped without being held in memory. Strings, objects and arrays are scanned for their
      * end, so their contents are checked when the caller parses the text; numbers, booleans and null are checked here.
      */
-    async value(keep) {
+    value(keep: true): Promise<string>;
+    value(keep: false): Promise<undefined>;
+    async value(keep: boolean): Promise<string | undefined> {
         const first = await this.peek();
         if (first === null || first === ',' || first === ']' || first === '}') {
             throw this.unexpected(first);
@@ -82,7 +85,7 @@ class Scanner {
         let start = this.pos;
         let i = this.pos;
         // Keep the value's text (or drop what has been scanned, when skipping) and read more input.
-        const refill = async retain => {
+        const refill = async (retain: boolean) => {
             this.pos = i;
             this.#drop(retain ? start : i);
             i = this.pos;
@@ -115,7 +118,7 @@ class Scanner {
             return keep ? token : undefined;
         }
 
-        const closers = [];
+        const closers: string[] = [];
         let inString = false;
         let escaped = false;
         for (;;) {
@@ -157,10 +160,11 @@ class Scanner {
     }
 }
 
-const where = (path, depth) => (depth ? `"${path.slice(0, depth).join('.')}"` : 'the top level');
+const where = (path: readonly string[], depth: number) =>
+    depth ? `"${path.slice(0, depth).join('.')}"` : 'the top level';
 
 /** Yield the items of the array reached by following `path` from the current value. */
-async function* arrayAt(scanner, path, depth) {
+async function* arrayAt(scanner: Scanner, path: readonly string[], depth: number): AsyncGenerator<any> {
     const found = await scanner.peek();
     if (depth < path.length) {
         if (found !== '{') {
@@ -207,14 +211,14 @@ async function* arrayAt(scanner, path, depth) {
         scanner.pos += 1;
         return;
     }
-    for (let index = 0, next = ','; next === ','; index += 1) {
+    for (let index = 0, next: string | null = ','; next === ','; index += 1) {
         const text = await scanner.value(true);
         let item;
         try {
             item = JSON.parse(text);
         } catch (error) {
             throw new SyntaxError(
-                `Invalid JSON in item ${index} of the array at ${where(path, depth)}: ${error.message}`,
+                `Invalid JSON in item ${index} of the array at ${where(path, depth)}: ${(error as Error).message}`,
                 {
                     cause: error
                 }
@@ -238,12 +242,13 @@ async function* arrayAt(scanner, path, depth) {
  * the input is still read after the array, so malformed JSON anywhere in it rejects. The input is destroyed when the
  * caller stops early or reading fails.
  *
- * @param {String|import('node:stream').Readable} input - path to a JSON file, or a readable stream of JSON text
- * @param {Object} [options]
- * @param {String[]} [options.path] - keys leading to the array; defaults to the top-level value
- * @returns {AsyncGenerator<any>}
+ * @param input - path to a JSON file, or a readable stream of JSON text
+ * @param options.path - keys leading to the array; defaults to the top-level value
  */
-async function* streamArray(input, {path = []} = {}) {
+async function* streamArray(
+    input: string | Readable,
+    {path = []}: {path?: readonly string[]} = {}
+): AsyncGenerator<any> {
     const source = typeof input === 'string' ? createReadStream(input) : input;
     try {
         const scanner = new Scanner(source);
