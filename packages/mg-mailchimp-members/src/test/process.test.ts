@@ -300,7 +300,7 @@ describe('Mailchimp Members ZIP', () => {
 
     it('Applies addLabel and includeUnsubscribed to a ZIP import', async () => {
         const cleanedProcessed = await processCsv({
-            pathToZip: join(fixturesPath, 'export.zip'),
+            pathToZip: inputZipPath,
             addLabel: 'Migrated, Newsletter',
             includeUnsubscribed: true
         });
