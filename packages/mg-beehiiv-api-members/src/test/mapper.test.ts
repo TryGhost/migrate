@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {extractName, mapSubscription, mapSubscriptions, mapMembersTasks} from '../lib/mapper.js';
+import type {BeehiivSubscription} from '../lib/types.js';
 
 describe('beehiiv API Members Mapper', () => {
     const premiumTier = {
