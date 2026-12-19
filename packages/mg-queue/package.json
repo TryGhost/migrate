@@ -28,7 +28,8 @@
     }
   },
   "files": [
-    "build"
+    "build",
+    "!build/test"
   ],
   "publishConfig": {
     "access": "public",

@@ -26,7 +26,8 @@
     "test:local": "pnpm build && pnpm test"
   },
   "files": [
-    "build"
+    "build",
+    "!build/test"
   ],
   "publishConfig": {
     "access": "public",

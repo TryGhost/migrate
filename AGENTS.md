@@ -135,7 +135,7 @@ TypeScript packages live in `src/` and compile to `build/`.
       "default": "./build/index.js"
     }
   },
-  "files": ["build"],
+  "files": ["build", "!build/test"],
   "publishConfig": {
     "exports": {
       ".": {
@@ -150,35 +150,29 @@ TypeScript packages live in `src/` and compile to `build/`.
 **Why this shape:**
 - The `types` condition inside `exports` is required — when an `exports` map is present, TypeScript under `moduleResolution: NodeNext` resolves types through it and ignores the top-level `types` field. The top-level field is kept for older resolution modes and must point at `./build/index.d.ts` (the file `tsc` actually emits).
 - The `source` condition lets workspace packages import each other's TypeScript directly during development, but `src/` is not published (`files: ["build"]`), so `publishConfig.exports` overrides the map at publish time to drop `source` — otherwise the published package would point at a file that doesn't exist.
+- `!build/test` keeps the compiled tests out of the published tarball.
+
+### Publishing working types
+
+Every package is TypeScript and publishes its types. `tsc` never emits hand-written `.d.ts` files, so:
+- `src/types.d.ts` is only for `declare module` shims of untyped **third-party** dependencies. Never shim a workspace package; import its real types.
+- Any type that appears in a public signature lives in a real `.ts` module (usually `src/lib/types.ts`, wrapped in `/* c8 ignore start */` … `/* c8 ignore stop */`) and is exported from `src/index.ts` with `export type {...}`.
+- Public signatures must not use types from a shimmed module; describe what you need with a local interface instead.
+- `pnpm test:types` (part of `pnpm test`) type-checks every package's built `.d.ts` the way a consumer would, with `skipLibCheck: false`.
 
 ## Testing Patterns
 
 ### Framework
 - **All packages** use Node's built-in test runner (`node:test`) with `node:assert/strict`
-- **c8** for coverage (100% required for TypeScript packages)
+- **c8** for coverage (100% required)
 
 ### Test File Location
-- **JavaScript packages**: `test/*.test.js`
-- **TypeScript packages**: `src/test/*.test.ts`
+Tests live in `src/test/*.test.ts` and run from the compiled `build/test/`. Paths built from `import.meta.url` must allow for that, e.g. fixtures via `fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url))`.
 
 ### Test File Naming
-Always use `*.test.js` or `*.test.ts` (not `.spec`).
+Always use `*.test.ts` (not `.spec`).
 
-### Example Test (JavaScript):
-```javascript
-import assert from 'node:assert/strict';
-import {describe, it} from 'node:test';
-import {myFunction} from '../lib/utils.js';
-
-describe('myFunction', function () {
-    it('returns expected result', function () {
-        const result = myFunction('input');
-        assert.equal(result, 'expected');
-    });
-});
-```
-
-### Example Test (TypeScript):
+### Example Test:
 ```typescript
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
@@ -200,16 +194,15 @@ pnpm test
 # Single package
 cd packages/mg-<name> && pnpm test
 
-# With coverage (TypeScript packages)
-pnpm test  # Coverage is automatic and requires 100%
+# Coverage is automatic and requires 100%
 ```
 
 ### Fixtures
-Place test fixtures in `test/fixtures/` (JS) or `src/test/fixtures/` (TS).
+Place test fixtures in `src/test/fixtures/`.
 
 ## Creating New Packages
 
-### For a new source adapter (TypeScript):
+### For a new package:
 
 1. **Create directory structure**:
    ```
@@ -238,7 +231,7 @@ Place test fixtures in `test/fixtures/` (JS) or `src/test/fixtures/` (TS).
          "default": "./build/index.js"
        }
      },
-     "files": ["build"],
+     "files": ["build", "!build/test"],
      "publishConfig": {
        "access": "public",
        "exports": {
@@ -250,9 +243,12 @@ Place test fixtures in `test/fixtures/` (JS) or `src/test/fixtures/` (TS).
      },
      "scripts": {
        "build": "tsc --build",
-       "test": "pnpm build && node --test build/test"
+       "test": "c8 --src src --all --check-coverage --100 --exclude '**/test/**' --exclude '**/*.d.ts' node --test 'build/test/**/*.test.js'",
+       "test:local": "pnpm build && pnpm test"
      },
      "devDependencies": {
+       "@types/node": "catalog:",
+       "c8": "catalog:",
        "typescript": "catalog:"
      },
      "dependencies": {
@@ -269,8 +265,7 @@ Place test fixtures in `test/fixtures/` (JS) or `src/test/fixtures/` (TS).
    - `@tryghost/mg-assetscraper` - Download media assets
    - `@tryghost/mg-webscraper` - Web scraping
 
-### For a JavaScript package:
-Follow existing patterns in `mg-fs-utils` or `mg-tinynews`.
+Copy `tsconfig.json` from an existing package such as `mg-tinynews` or `mg-fs-utils`.
 
 ## HTML & XML Parsing
 

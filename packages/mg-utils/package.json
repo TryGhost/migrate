@@ -18,7 +18,8 @@
     }
   },
   "files": [
-    "build"
+    "build",
+    "!build/test"
   ],
   "publishConfig": {
     "exports": {

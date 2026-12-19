@@ -17,7 +17,8 @@
     "test:stress": "node --max-old-space-size=256 test/stress.mjs"
   },
   "files": [
-    "build"
+    "build",
+    "!build/test"
   ],
   "publishConfig": {
     "access": "public",
