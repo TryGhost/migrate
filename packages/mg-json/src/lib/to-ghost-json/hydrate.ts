@@ -1,6 +1,7 @@
 import {slugify} from '@tryghost/string';
 import {decode} from 'html-entities';
 import {stringUtils} from '@tryghost/mg-utils';
+import type {GhostResourceData, ToGhostJSONOptions} from '../types.js';
 
 const {startCase, kebabCase} = stringUtils;
 /**
@@ -20,9 +21,9 @@ const {startCase, kebabCase} = stringUtils;
 const fakeName = 'Example User';
 const fakeEmailDomain = `example.com`;
 // The local part (before the @) must be 50 chars or fewer to pass Ghost's email validation
-const fakeEmail = (nameSlug, domain) => `${nameSlug.slice(0, 50).replace(/-+$/, '')}@${domain}`;
+const fakeEmail = (nameSlug: string, domain: string) => `${nameSlug.slice(0, 50).replace(/-+$/, '')}@${domain}`;
 
-const hydrateUser = (input, options) => {
+const hydrateUser = (input: GhostResourceData, options?: ToGhostJSONOptions): GhostResourceData => {
     // Handle the case where we have a slug but no name
     if (!input.name && input.slug) {
         input.name = startCase(input.slug);
@@ -63,7 +64,7 @@ const users = hydrateUser;
  * - a name
  */
 
-const hydrateTag = input => {
+const hydrateTag = (input: GhostResourceData): GhostResourceData => {
     if (!input.slug) {
         input.slug = slugify(input.name);
     }
@@ -88,7 +89,7 @@ const tags = hydrateTag;
 
 const fakeTitle = '(Untitled)';
 
-const hydratePost = (input, options) => {
+const hydratePost = (input: GhostResourceData, options: ToGhostJSONOptions): GhostResourceData => {
     if (!input.title) {
         input.title = options.title || fakeTitle;
     }

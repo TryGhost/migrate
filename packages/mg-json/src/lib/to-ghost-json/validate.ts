@@ -1,16 +1,17 @@
 import {slugify} from '@tryghost/string';
 import emailValidator from 'node-email-verifier';
+import type {GhostResourceData} from '../types.js';
 
-export default async json => {
+export default async (json: GhostResourceData) => {
     if (!json.posts) {
         return json;
     }
 
-    json.posts.forEach((item, index) => {
+    json.posts.forEach((item: GhostResourceData, index: number) => {
         let input = item.data;
 
         // String length data from https://github.com/TryGhost/Ghost/blob/main/ghost/core/server/data/schema/schema.js
-        let properties = {
+        let properties: Record<string, number> = {
             title: 255,
             slug: 185,
             custom_excerpt: 300,
@@ -24,7 +25,7 @@ export default async json => {
             feature_image_alt: 125
         };
 
-        let tagProperties = {
+        let tagProperties: Record<string, number> = {
             name: 185,
             slug: 185
         };
@@ -42,7 +43,7 @@ export default async json => {
             }
         }
 
-        input?.tags?.forEach((tag, iindex) => {
+        input?.tags?.forEach((tag: GhostResourceData, iindex: number) => {
             for (const [propKey, propValue] of Object.entries(tagProperties)) {
                 if (tag.data[propKey] && tag.data[propKey].length > propValue) {
                     let truncated = tag.data[propKey].substring(0, propValue).trim();
@@ -61,12 +62,13 @@ export default async json => {
     });
 
     if (json?.users?.length) {
-        for await (const [index, item] of json.users.entries()) {
+        for await (const [index, item] of (json.users as GhostResourceData[]).entries()) {
             let isEmailValid = false;
 
             try {
-                isEmailValid = await emailValidator(item.data.email);
-            } catch (error) {
+                // Without options, the validator resolves to a boolean
+                isEmailValid = (await emailValidator(item.data.email)) as boolean;
+            } catch {
                 // Silently fail here as we don't want to break the migration
                 // Just fall back to the <user-slug>@example.com
             }

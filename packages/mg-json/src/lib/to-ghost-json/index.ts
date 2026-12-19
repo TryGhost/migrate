@@ -4,8 +4,14 @@ import processPostRelations from './process-post-relations.js';
 import validate from './validate.js';
 import reorderTags from './reorder-tags.js';
 import {removeEmptyUsers} from './remove-empty.js';
+import type {GhostJSON, ToGhostJSONInput, ToGhostJSONOptions} from '../types.js';
 
-export default async (input, options = {}, ctx) => {
+// `ctx` is accepted for backwards compatibility but unused
+export default async (
+    input: ToGhostJSONInput,
+    options: ToGhostJSONOptions = {},
+    _ctx?: unknown
+): Promise<GhostJSON> => {
     // Reset module-level slug deduplication state so each call is independent
     resetSlugs();
 
@@ -13,7 +19,7 @@ export default async (input, options = {}, ctx) => {
     let output = baseTemplate();
 
     // Validate data and potentially alter if needed
-    input = await validate(input, ctx);
+    input = await validate(input);
 
     // Reorder tags so #internal-tags appear last
     input = reorderTags(input);
@@ -27,5 +33,5 @@ export default async (input, options = {}, ctx) => {
     // Remove empty users (without posts)
     output.data = removeEmptyUsers(output.data);
 
-    return output;
+    return output as GhostJSON;
 };

@@ -24,4 +24,20 @@ import hydrate from './lib/to-ghost-json/hydrate.js';
 // @TODO: validator
 // import validate from './lib/validator.js';
 
+export type {
+    GhostId,
+    GhostJSON,
+    GhostJSONData,
+    GhostPost,
+    GhostPostAuthor,
+    GhostPostMeta,
+    GhostPostTag,
+    GhostResourceData,
+    GhostTag,
+    GhostUser,
+    MigrateResource,
+    ToGhostJSONInput,
+    ToGhostJSONOptions
+} from './lib/types.js';
+
 export {toGhostJSON, hydrate};
