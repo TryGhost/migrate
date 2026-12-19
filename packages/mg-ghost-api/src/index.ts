@@ -11,3 +11,4 @@ export default {
 
 export {mapPost} from './lib/mapper.js';
 export type {GhostApiPost} from './lib/mapper.js';
+export type {BrowseOptions, BrowseResponse, GhostAdminClient, PaginationMeta, Post, Tag, User} from './lib/types.js';

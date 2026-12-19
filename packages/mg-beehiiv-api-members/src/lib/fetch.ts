@@ -1,4 +1,12 @@
 import errors from '@tryghost/errors';
+import type {
+    BeehiivPublicationResponse,
+    BeehiivSegment,
+    BeehiivSegmentMembersResponse,
+    BeehiivSegmentMemberships,
+    BeehiivSegmentsResponse,
+    BeehiivSubscriptionsResponse
+} from './types.js';
 
 const API_LIMIT = 100;
 

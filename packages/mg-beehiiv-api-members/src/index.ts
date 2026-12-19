@@ -7,3 +7,11 @@ export default {
     fetchTasks,
     mapMembersTasks
 };
+
+export type {
+    BeehiivSegment,
+    BeehiivSegmentMemberships,
+    BeehiivSubscription,
+    GhostMemberObject,
+    MappedMembers
+} from './lib/types.js';

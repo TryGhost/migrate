@@ -1,5 +1,5 @@
 import GhostAdminAPI from '@tryghost/admin-api';
-import type {Post, BrowseResponse} from '@tryghost/admin-api';
+import type {Post, BrowseResponse, GhostAdminClient} from './types.js';
 import errors from '@tryghost/errors';
 import type {MigrateContext, SourceIngestion} from '@tryghost/mg-context';
 import {mapPost, type GhostApiPost} from './mapper.js';
@@ -28,7 +28,7 @@ export interface ContentStatsResult {
 }
 
 export interface DiscoverResult {
-    site: GhostAdminAPI;
+    site: GhostAdminClient;
     totals: {
         posts: number;
         pages: number;
@@ -54,7 +54,7 @@ export interface ListrTask {
 export type FetchType = 'posts' | 'pages';
 
 const contentStats = async (options: BaseOptions): Promise<ContentStatsResult> => {
-    const site = new GhostAdminAPI({
+    const site: GhostAdminClient = new GhostAdminAPI({
         url: options.url,
         version: 'v6.0',
         key: options.apikey
@@ -72,7 +72,7 @@ const contentStats = async (options: BaseOptions): Promise<ContentStatsResult> =
 };
 
 const discover = async (options: DiscoverOptions): Promise<DiscoverResult> => {
-    const site = new GhostAdminAPI({
+    const site: GhostAdminClient = new GhostAdminAPI({
         url: options.url,
         version: 'v6.0',
         key: options.apikey

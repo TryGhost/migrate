@@ -1,4 +1,5 @@
 import {slugify} from '@tryghost/string';
+import type {BeehiivSegmentMemberships, BeehiivSubscription, GhostMemberObject, MappedMembers} from './types.js';
 
 const extractName = (customFields: Array<{name: string; value: string}>): string | null => {
     const firstNameField = customFields.find(
