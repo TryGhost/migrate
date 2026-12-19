@@ -3,7 +3,7 @@ import {mkdtemp, open, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
-import source from '../../migrate/sources/wp-xml.js';
+import source from '../../migrate/build/sources/wp-xml.js';
 
 const count = Number(process.env.MG_WP_STRESS_POSTS || 100000);
 const directory = await mkdtemp(join(tmpdir(), 'wp-xml-stress-'));
