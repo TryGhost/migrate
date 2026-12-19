@@ -1,18 +1,29 @@
+import type {
+    ShortcodeAttributes,
+    ShortcodeAttributeValue,
+    ShortcodeCallback,
+    ShortcodeDefinition,
+    ShortcodeMatch
+} from './types.js';
+
 export default class Shortcodes {
+    shortcodes: ShortcodeDefinition[];
+    html: string;
+
     constructor() {
         this.shortcodes = [];
         this.html = '';
     }
 
-    add(name, callback) {
+    add(name: string, callback: ShortcodeCallback): void {
         this.shortcodes.push({name, callback});
     }
 
-    addWitSplit(name, split, target, callback) {
+    addWitSplit(name: string, split: string, target: number, callback: ShortcodeCallback): void {
         this.shortcodes.push({name, split, target, callback});
     }
 
-    unwrap(name) {
+    unwrap(name: string): void {
         this.shortcodes.push({
             name,
             callback: ({content}) => {
@@ -21,25 +32,25 @@ export default class Shortcodes {
         });
     }
 
-    unwrapFromQuotes(string = '') {
+    unwrapFromQuotes(string = ''): string {
         const chars = ['’', '”', '“', '‘', '"', '&quot;', '&#8221;', '&#8243;'];
         const quoteRegExp = new RegExp(`^(${chars.join('|')})|(${chars.join('|')})$`, 'gm');
         return string.replace(quoteRegExp, '');
     }
 
-    parseAttributes(attributesString) {
+    parseAttributes(attributesString?: string): ShortcodeAttributes {
         const tagAttrRegExp = new RegExp(
             `([\\w-]+)\\s*=\\s*"([^"]*)"(?:\\s|$)|([\\w-]+)\\s*=\\s*'([^']*)'(?:\\s|$)|([\\w-]+)\\s*=\\s*([^\\s'"]+)(?:\\s|$)|"([^"]*)"(?:\\s|$)|'([^']*)'(?:\\s|$)|(\\S+)(?:\\s|$)`,
             'gmi'
         );
 
-        const tagAttrMatches = [...RegExp.prototype[Symbol.matchAll].call(tagAttrRegExp, attributesString)];
+        const tagAttrMatches = [...RegExp.prototype[Symbol.matchAll].call(tagAttrRegExp, attributesString as string)];
 
-        let attributes = {};
+        let attributes: ShortcodeAttributes = {};
 
         tagAttrMatches.forEach(item => {
-            let theKey;
-            let theValue;
+            let theKey: string | undefined;
+            let theValue: ShortcodeAttributeValue;
             if (item[1] && item[2] !== 'undefined') {
                 // Quoted key="value" pairs
                 theKey = item[1];
@@ -75,7 +86,7 @@ export default class Shortcodes {
         return attributes;
     }
 
-    typeCast(value) {
+    typeCast(value: ShortcodeAttributeValue): ShortcodeAttributeValue {
         // Not supported type values
         if (typeof value !== 'number' && typeof value !== 'boolean' && typeof value !== 'string') {
             return value;
@@ -97,38 +108,34 @@ export default class Shortcodes {
             return false;
         }
 
-        if (/^\d+$/.test(value)) {
+        // A number reaches here too; the regexps below coerce it to a string
+        const text = value as string;
+
+        if (/^\d+$/.test(text)) {
             // Is positive int
-            return parseInt(value, 10);
-        } else if (/^\d+\.\d+$/.test(value)) {
+            return parseInt(text, 10);
+        } else if (/^\d+\.\d+$/.test(text)) {
             // Is positive float
-            return parseFloat(value);
-        } else if (/^(true|false)$/.test(value)) {
-            // Is bool?
-            return value === 'true';
-        } else if (/^-\d+$/.test(value)) {
+            return parseFloat(text);
+        } else if (/^-\d+$/.test(text)) {
             // Is negative int
-            return parseFloat(value);
-        } else if (/^-\d+\.\d+$/.test(value)) {
+            return parseFloat(text);
+        } else if (/^-\d+\.\d+$/.test(text)) {
             // Is negative float
-            return parseFloat(value);
+            return parseFloat(text);
         }
 
         return value.toString();
     }
 
-    hasKnownShortcode(text) {
+    hasKnownShortcode(text?: string): ShortcodeMatch | false {
         if (!text) {
             return false;
         }
 
-        let result = false;
+        let result: ShortcodeMatch | false = false;
 
         this.shortcodes.forEach(shortcode => {
-            if (result && result.length) {
-                return result;
-            }
-
             let shortcodeName = shortcode.name;
 
             let shortcodeRegExp = new RegExp(
@@ -139,26 +146,17 @@ export default class Shortcodes {
             let match = text.match(shortcodeRegExp);
 
             if (match && match.length) {
-                let sub = this.hasKnownShortcode(match.groups.content);
-
-                if (sub && sub.length) {
-                    result = {
-                        name: shortcodeName,
-                        match: sub
-                    };
-                } else {
-                    result = {
-                        name: shortcodeName,
-                        match: match
-                    };
-                }
+                result = {
+                    name: shortcodeName,
+                    match: match
+                };
             }
         });
 
         return result ? result : false;
     }
 
-    getShortcode(name) {
+    getShortcode(name?: string): ShortcodeDefinition | false | undefined {
         if (!name) {
             return false;
         }
@@ -168,31 +166,31 @@ export default class Shortcodes {
         return foundShortcode[0];
     }
 
-    getCallback(name) {
+    getCallback(name?: string): ShortcodeCallback | false {
         if (!name) {
             return false;
         }
 
         let foundShortcode = this.shortcodes.filter(n => n.name === name);
 
-        return foundShortcode[0].callback;
+        return foundShortcode[0]!.callback;
     }
 
-    process() {
+    process(): string {
         let text = this.html;
 
         let knownShortcode = this.hasKnownShortcode(text);
 
         if (knownShortcode) {
-            const thisShortcode = this.getShortcode(knownShortcode.name);
+            const thisShortcode = this.getShortcode(knownShortcode.name) as ShortcodeDefinition;
             const theCall = thisShortcode.callback;
-            const attrs = this.parseAttributes(knownShortcode.match.groups.attrs);
-            let content = knownShortcode.match.groups.content;
+            const attrs = this.parseAttributes(knownShortcode.match.groups!.attrs);
+            let content = knownShortcode.match.groups!.content;
 
             // If the shortcode has a `split` param & is present in the `content`, split the content and return the target
-            if (thisShortcode.split && content.includes(`[${thisShortcode.split}]`)) {
-                const splitContent = content.split(`[${thisShortcode.split}]`);
-                content = splitContent[thisShortcode.target];
+            if (thisShortcode.split && content!.includes(`[${thisShortcode.split}]`)) {
+                const splitContent = content!.split(`[${thisShortcode.split}]`);
+                content = splitContent[thisShortcode.target!];
             }
 
             // content = content?.trim();
@@ -207,7 +205,7 @@ export default class Shortcodes {
         return this.html;
     }
 
-    parse(html) {
+    parse(html: string): string {
         this.html = html;
 
         // Keep looping all the time a known shortcode is found in the content
