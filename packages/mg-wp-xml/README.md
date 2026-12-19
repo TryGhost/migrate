@@ -105,4 +105,4 @@ pnpm --filter @tryghost/mg-wp-xml test:stress
 pnpm lint
 ```
 
-The stress run generates 100,000 posts with 10 KiB bodies, unique authors/tags, collisions, diagnostics, ZIP creation, and stream-consuming upload checks. It uses a 256 MiB JavaScript heap and requires peak RSS below 512 MiB. `MG_WP_STRESS_POSTS` can reduce the count for a local pilot. Successful runs remove generated data; failed runs print its retained location.
+The stress run generates 100,000 posts with 10 KiB bodies, unique authors/tags, collisions, diagnostics, ZIP creation, and stream-consuming upload checks. It drives the migrate CLI's built `wp-xml` source, so run `pnpm build` first. It uses a 256 MiB JavaScript heap and requires peak RSS below 512 MiB. `MG_WP_STRESS_POSTS` can reduce the count for a local pilot. Successful runs remove generated data; failed runs print its retained location.

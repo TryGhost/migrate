@@ -2,3 +2,6 @@ node_modules
 tmp
 coverage
 .nyc_output
+
+# Drives the migrate CLI's built wp-xml source; not a build dependency of mg-wp-xml
+packages/mg-wp-xml/test/stress.mjs
