@@ -7,6 +7,11 @@ import csv from './lib/csv.js';
 import json from './lib/json.js';
 import * as utils from './lib/utils.js';
 
+export type {FileCacheOptions, ResolvedFileName} from './lib/FileCache.js';
+export type {ZipEntry, ZipEntriesOptions, ZipReadEntry} from './lib/zip.js';
+export type {CsvParseOptions, CsvRow} from './lib/csv.js';
+export type {InputFile} from './lib/input.js';
+
 export default {
     FileCache,
     zip,

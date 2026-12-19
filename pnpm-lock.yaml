@@ -697,9 +697,15 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       c8:
         specifier: 'catalog:'
         version: 12.0.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/mg-ghost-api:
     dependencies:

@@ -14,16 +14,53 @@ import {cacheNameFromPath} from './utils.js';
 
 const __dirname = new URL('.', import.meta.url).pathname;
 
-// Define the .end path for this project, as well as parent env files
+// Define the .env path for this package (two levels up from build/lib), as well as parent env files
 dotenv.config({
-    path: [join(__dirname, '../', '.env'), '.env']
+    path: [join(__dirname, '../../', '.env'), '.env']
 });
 
 const basePath = 'mg';
 const knownImageExtensions = ['.jpg', '.jpeg', '.gif', '.png', '.svg', '.svgz', '.ico', 'webp'];
 
+export interface FileCacheOptions {
+    tmpPath?: string | false;
+    contentDir?: boolean;
+    batchName?: string;
+    [key: string]: unknown;
+}
+
+export interface ResolvedFileName {
+    filename: string;
+    storagePath: string;
+    outputPath: string;
+}
+
+export interface WriteContentFileOptions {
+    filename: string;
+    storagePath?: string;
+    outputPath?: string;
+    optimize?: boolean;
+}
+
+export interface WriteGhostImportFileOptions {
+    isJSON?: boolean;
+    tmpFilename?: string;
+    filename?: string;
+    path?: string;
+}
+
+type FileType = 'images' | 'media' | 'files';
+
 export default class FileCache {
-    constructor(cacheName, options = {}) {
+    tmpPath: string | false;
+    originalName: string;
+    options: FileCacheOptions & {contentDir: boolean};
+    cacheName: string;
+    batchName?: string;
+    _cacheKey?: string;
+    _cacheDir?: string;
+
+    constructor(cacheName: string, options: FileCacheOptions = {}) {
         this.tmpPath = options?.tmpPath ?? process?.env?.CACHE_PATH ?? false;
 
         this.originalName = cacheName;
@@ -145,11 +182,11 @@ export default class FileCache {
         return `${this.defaultCacheFileName}.errors.json`;
     }
 
-    convertMbToBytes(mb) {
-        return mb * 1048576;
+    convertMbToBytes(mb: number | string): number {
+        return Number(mb) * 1048576;
     }
 
-    sanitizeFileName(src) {
+    sanitizeFileName(src: string): string {
         let fileNameNoExt = parse(src).name;
         let fileNameExt = extname(src);
 
@@ -162,19 +199,19 @@ export default class FileCache {
         return result;
     }
 
-    ensureJsonExtension({filename, isJSON = true}) {
+    ensureJsonExtension({filename, isJSON = true}: {filename: string; isJSON?: boolean}): string {
         return isJSON && !filename.endsWith('.json') ? `${filename}.json` : filename; // Ensure the `.json` extension is only added if needed
     }
 
-    resolveImageFileName(filename) {
+    resolveImageFileName(filename: string): ResolvedFileName {
         return this.resolveFileName(filename, 'images');
     }
 
-    resolveMediaFileName(filename) {
+    resolveMediaFileName(filename: string): ResolvedFileName {
         return this.resolveFileName(filename, 'media');
     }
 
-    resolveFileName(filename, type = 'images') {
+    resolveFileName(filename: string, type: FileType | string = 'images'): ResolvedFileName {
         const ext = extname(filename);
 
         // Replace parts of the string, but exclude the extension, and them combine them back together when done
@@ -246,11 +283,11 @@ export default class FileCache {
     /**
      * Create a file to store temporary data
      *
-     * @param {Object} data - a valid Ghost JSON object or data to store
-     * @param {String} filename - name of file to write
-     * @param {Boolean} isJSON - defaults to write a JSON file
+     * @param data - a valid Ghost JSON object or data to store
+     * @param filename - name of file to write
+     * @param isJSON - defaults to write a JSON file
      */
-    async writeTmpFile(data, filename, isJSON = true) {
+    async writeTmpFile(data: any, filename: string, isJSON = true): Promise<string> {
         let fileNameWithExt = this.ensureJsonExtension({filename, isJSON});
         let filepath = join(this.tmpDir, fileNameWithExt);
 
@@ -266,11 +303,11 @@ export default class FileCache {
     /**
      * Create a file to store temporary data
      *
-     * @param {Object} data - a valid Ghost JSON object or data to store
-     * @param {String} filename - name of file to write
-     * @param {Boolean} isJSON - defaults to write a JSON file
+     * @param data - a valid Ghost JSON object or data to store
+     * @param filename - name of file to write
+     * @param isJSON - defaults to write a JSON file
      */
-    writeTmpFileSync(data, filename, isJSON = true) {
+    writeTmpFileSync(data: any, filename: string, isJSON = true): string {
         let fileNameWithExt = this.ensureJsonExtension({filename, isJSON});
         let filepath = join(this.tmpDir, fileNameWithExt);
 
@@ -286,9 +323,9 @@ export default class FileCache {
     /**
      * Read a JSON file containing temporary data
      *
-     * @param {String} filename - name of file to read
+     * @param filename - name of file to read
      */
-    async readTmpJSONFile(filename) {
+    async readTmpJSONFile(filename: string): Promise<any> {
         let fileNameWithExt = filename.endsWith('.json') ? filename : `${filename}.json`; // Ensure the `.json` extension is only added if needed
         let filepath = join(this.tmpDir, fileNameWithExt);
 
@@ -296,11 +333,11 @@ export default class FileCache {
     }
 
     /**
-     * Read a JSON file containing temporary data
+     * Check for a JSON file containing temporary data
      *
-     * @param {String} filename - name of file to read
+     * @param filename - name of file to check
      */
-    hasTmpJSONFile(filename) {
+    hasTmpJSONFile(filename: string): boolean {
         let fileNameWithExt = filename.endsWith('.json') ? filename : `${filename}.json`; // Ensure the `.json` extension is only added if needed
         let filepath = join(this.tmpDir, fileNameWithExt);
 
@@ -310,10 +347,10 @@ export default class FileCache {
     /**
      * Create a CSV or JSON file with our processed data
      *
-     * @param {Object} data - a valid Ghost JSON object or CSV Members data
-     * @param {Object} options - config
+     * @param data - a valid Ghost JSON object or CSV Members data
+     * @param options - config
      */
-    async writeGhostImportFile(data, options = {}) {
+    async writeGhostImportFile(data: any, options: WriteGhostImportFileOptions = {}): Promise<string> {
         options = Object.assign({isJSON: true}, options);
         const {isJSON} = options;
 
@@ -339,10 +376,10 @@ export default class FileCache {
     /**
      * Create a JSON file with our errors
      *
-     * @param {Object} data - a valid JSON object containing errors
-     * @param {Object} options - config
+     * @param data - a valid JSON object containing errors
+     * @param options - config
      */
-    async writeErrorJSONFile(data, options = {}) {
+    async writeErrorJSONFile(data: any, options: {filename?: string} = {}): Promise<string> {
         const filename = options.filename || this.defaultErrorFileName;
 
         return await this.writeTmpFile(data, filename);
@@ -351,14 +388,17 @@ export default class FileCache {
     /**
      * Create a CSV file with our reports
      *
-     * @param {Object} data - a valid JSON object
-     * @param {Object} options - config
+     * @param report - holds the rows to write in `data`
+     * @param options - config
      */
-    async writeReportCSVFile(report, options = {}) {
+    async writeReportCSVFile(
+        report: {data: Record<string, any>[]},
+        options: {filename?: string | false} = {}
+    ): Promise<{data: Record<string, any>[]; path: string}> {
         const fileName = options.filename || false;
         const filePath = join(this.cacheDir, `report-${fileName}.csv`);
 
-        const seen = new Set();
+        const seen = new Set<unknown>();
         const dedupedData = report.data.filter(e => {
             if (seen.has(e.src)) {
                 return false;
@@ -380,74 +420,75 @@ export default class FileCache {
     /**
      * Create a binary image file with fetched data
      *
-     * @param {String} data - a valid binary image
-     * @param {Object} options - a resolved file name
+     * @param data - a valid binary image
+     * @param options - a resolved file name
      */
-    async writeContentFile(data, options) {
+    async writeContentFile(data: Buffer, options: WriteContentFileOptions): Promise<string> {
         if (!options.storagePath || !options.outputPath) {
             options = this.resolveImageFileName(options.filename);
         }
+        const {storagePath, outputPath} = options as WriteContentFileOptions & ResolvedFileName;
 
         const fileExt = extname(options.filename).substr(1);
 
         // CASE: image manipulator is incapable of transforming file (e.g. .bmp)
         if (options.optimize && imageTransform.canTransformToFormat(fileExt)) {
             try {
-                const originalStoragePath = imageTransform.generateOriginalImageName(options.storagePath);
+                const originalStoragePath = imageTransform.generateOriginalImageName(storagePath);
                 await this.saveFile(originalStoragePath, data);
-                const optimizedStoragePath = options.storagePath;
+                const optimizedStoragePath = storagePath;
                 const optimizedData = await imageTransform.resizeFromBuffer(data, {width: 2000});
                 await this.saveFile(optimizedStoragePath, optimizedData);
             } catch (error) {
                 // Silently fail and only save the original image without manipulation
                 // TODO: Catch errors and push to ctx.errors
-                await this.saveFile(options.storagePath, data);
+                await this.saveFile(storagePath, data);
             }
         } else {
-            await this.saveFile(options.storagePath, data);
+            await this.saveFile(storagePath, data);
         }
 
-        return options.outputPath;
+        return outputPath;
     }
 
     /**
      * Alias fs-extra's 'outputFile' so we can more easily mock it
      *
-     * @param {String} string - absolute path to where file should be saved
-     * @param {String|Buffer|Uint8Array} data - the file data to be saved
+     * @param storagePath - absolute path to where file should be saved
+     * @param data - the file data to be saved
      */
-    async saveFile(storagePath, data) {
+    async saveFile(storagePath: string, data: string | NodeJS.ArrayBufferView): Promise<void> {
         return outputFile(storagePath, data);
     }
 
     /**
      * Alias fs-extra's 'remove' so we can more easily mock it
      *
-     * @param {String} string - absolute path to where file should be deleted
+     * @param storagePath - absolute path to where file should be deleted
      */
-    async deleteFileOrDir(storagePath) {
+    async deleteFileOrDir(storagePath: string): Promise<void> {
         return remove(storagePath);
     }
 
     /**
      * Check if we've got this file already
      *
-     * @param {String} filename
-     * @param {String} type - one of tmp, json, image
+     * @param filename
+     * @param type - one of tmp, json, image, zip
      */
-    hasFile(filename, type) {
+    hasFile(filename: string, type?: string): boolean {
         let pathToCheck = filename;
 
         if (type && !['tmp', 'json', 'image', 'zip'].includes(type)) {
             throw new errors.NotFoundError({message: 'Unknown file type'});
         } else if (type) {
-            pathToCheck = join(this[`${type}Dir`], filename);
+            pathToCheck = join(this[`${type as 'tmp' | 'json' | 'image' | 'zip'}Dir`], filename);
         }
 
         return existsSync(pathToCheck);
     }
 
-    async emptyCurrentCacheDir() {
+    async emptyCurrentCacheDir(): Promise<boolean> {
         let siteCachePath = join(this.cacheBaseDir, this.cacheKey);
         await remove(siteCachePath);
         return true;
@@ -456,10 +497,10 @@ export default class FileCache {
     /**
      * Empties the local cache directory
      */
-    async emptyCacheDir() {
+    async emptyCacheDir(): Promise<{directory: string; files: string[]}> {
         const directory = this.cacheBaseDir + '/';
 
-        let itemsToDelete = [];
+        let itemsToDelete: string[] = [];
         const dirContents = readdirSync(directory).map(fileName => {
             return join(directory, fileName);
         });

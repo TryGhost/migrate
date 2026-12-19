@@ -6,7 +6,7 @@ import {join, relative} from 'node:path';
 import {listInputFiles} from '../lib/input.js';
 
 describe('listInputFiles', function () {
-    let directory;
+    let directory: string;
 
     before(async function () {
         directory = await mkdtemp(join(tmpdir(), 'list-input-files-test-'));

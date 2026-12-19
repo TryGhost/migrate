@@ -1,7 +1,7 @@
 import {extname, basename} from 'node:path';
 import {slugify} from '@tryghost/string';
 
-const cacheNameFromPath = path => {
+const cacheNameFromPath = (path: string): string => {
     let ext = extname(path);
     let base = basename(path, ext);
     let slug = slugify(base);

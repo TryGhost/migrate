@@ -8,9 +8,9 @@ import {readJson} from 'fs-extra/esm';
  * Right now this is the simplest version and so looks a bit weird in a file on it's own
  * but it will make more sense when there is validation in here.
  *
- * @param {String} jsonPath - name of file to read
+ * @param jsonPath - name of file to read
  */
-const read = async jsonPath => {
+const read = async (jsonPath: string): Promise<any> => {
     return await readJson(jsonPath);
 };
 

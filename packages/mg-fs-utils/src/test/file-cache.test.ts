@@ -170,8 +170,8 @@ describe('resolveFileName type=files', function () {
 });
 
 describe('File I/O methods', function () {
-    let fileCache;
-    let tmpPath;
+    let fileCache: FileCache;
+    let tmpPath: string;
 
     beforeEach(function () {
         delete process.env.CACHE_PATH;
@@ -366,7 +366,7 @@ describe('File I/O methods', function () {
 });
 
 describe('writeContentFile', function () {
-    let transformStub;
+    let transformStub: any;
 
     beforeEach(function () {
         delete process.env.CACHE_PATH;
@@ -428,7 +428,7 @@ describe('writeContentFile', function () {
         let fileCache = new FileCache('test');
         let spy = mock.method(fileCache, 'saveFile', () => true);
 
-        let resultPath = await fileCache.writeContentFile('imagebuffer', {
+        let resultPath = await fileCache.writeContentFile('imagebuffer' as unknown as Buffer, {
             filename: mockFile,
             storagePath: mockStoragePath,
             outputPath: mockOutputPath,
@@ -448,7 +448,7 @@ describe('writeContentFile', function () {
         let fileCache = new FileCache('test');
         let spy = mock.method(fileCache, 'saveFile', () => true);
 
-        let resultPath = await fileCache.writeContentFile('imagebuffer', {
+        let resultPath = await fileCache.writeContentFile('imagebuffer' as unknown as Buffer, {
             filename: mockFile,
             storagePath: mockStoragePath,
             outputPath: mockOutputPath,
@@ -471,7 +471,7 @@ describe('writeContentFile', function () {
         let fileCache = new FileCache('test');
         let spy = mock.method(fileCache, 'saveFile', () => true);
 
-        let resultPath = await fileCache.writeContentFile('imagebuffer', {
+        let resultPath = await fileCache.writeContentFile('imagebuffer' as unknown as Buffer, {
             filename: 'blah.bmp',
             storagePath: '/tmp/blah.bmp',
             outputPath: '/content/images/blah.bmp',
@@ -506,7 +506,7 @@ describe('writeContentFile', function () {
         let fileCache = new FileCache('test');
         let spy = mock.method(fileCache, 'saveFile', () => true);
 
-        let resultPath = await fileCache.writeContentFile('imagebuffer', {
+        let resultPath = await fileCache.writeContentFile('imagebuffer' as unknown as Buffer, {
             filename: '/my-images/photo.jpg',
             optimize: false
         });
@@ -527,7 +527,7 @@ describe('writeContentFile', function () {
         let fileCache = new FileCache('test');
         let spy = mock.method(fileCache, 'saveFile', () => true);
 
-        let resultPath = await fileCache.writeContentFile('imagebuffer', {
+        let resultPath = await fileCache.writeContentFile('imagebuffer' as unknown as Buffer, {
             filename: mockFile,
             storagePath: mockStoragePath,
             outputPath: mockOutputPath,
@@ -545,8 +545,8 @@ describe('writeContentFile', function () {
 });
 
 describe('hasFile', function () {
-    let fileCache;
-    let tmpPath;
+    let fileCache: FileCache;
+    let tmpPath: string;
 
     beforeEach(function () {
         delete process.env.CACHE_PATH;
@@ -606,8 +606,8 @@ describe('hasFile', function () {
 });
 
 describe('emptyCacheDir', function () {
-    let fileCache;
-    let tmpPath;
+    let fileCache: FileCache;
+    let tmpPath: string;
 
     beforeEach(function () {
         delete process.env.CACHE_PATH;

@@ -6,7 +6,7 @@ import path from 'node:path';
 import zip from '../lib/zip.js';
 
 describe('Zip', function () {
-    let fakeEntries = [];
+    let fakeEntries: any[] = [];
 
     before(function () {
         mock.method(zip._private, 'openZipForRead', () => {
@@ -101,7 +101,7 @@ describe('Zip read error handling', function () {
     it('Throws InternalServerError when zip file is invalid', function () {
         assert.throws(
             () => zip.read('/nonexistent/bad.zip', () => {}),
-            err => {
+            (err: any) => {
                 assert.ok(err.message.includes('Unable to read zip file'));
                 return true;
             }
@@ -110,7 +110,7 @@ describe('Zip read error handling', function () {
 });
 
 describe('Zip write', function () {
-    let tmpDir;
+    let tmpDir: string;
 
     afterEach(function () {
         if (tmpDir && fs.existsSync(tmpDir)) {
