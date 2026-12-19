@@ -5,6 +5,20 @@ function absolute(origin: string, path: string | null): string | null {
     return path?.startsWith('/') ? `${origin}/${path.replace(/^\/|\/$/g, '')}` : null;
 }
 
+/** The nearest sibling in `direction` that isn't whitespace-only text. */
+function contentSibling(node: Node, direction: 'previousSibling' | 'nextSibling'): Node | null {
+    let sibling = node[direction];
+    while (sibling && sibling.nodeType === 3 && !sibling.textContent?.trim()) {
+        sibling = sibling[direction];
+    }
+    return sibling;
+}
+
+/** Whether `node` is inline content that would run into an unwrapped paragraph's text. */
+function isInline(node: Node | null): boolean {
+    return Boolean(node) && !['UL', 'OL', 'P'].includes((node as Element).tagName);
+}
+
 /**
  * Clean the HTML of one Jekyll post. With the live site's `url`, root-relative links and image sources become
  * absolute URLs on the site's origin, so a site hosted in a subdirectory still resolves them. A paragraph inside a
@@ -44,7 +58,16 @@ export default function processHtml(rawHtml: string, url?: string | null): strin
             }
 
             // Otherwise unwrap each paragraph in place, so the item keeps its other paragraphs and its nested lists.
+            // A line break keeps the paragraph from running into text beside it. A nested list needs none, as
+            // it starts on its own line; neither does a following paragraph, which adds its own break when its
+            // turn comes.
             for (const paragraph of paragraphs) {
+                if (isInline(contentSibling(paragraph, 'previousSibling'))) {
+                    paragraph.before(li.ownerDocument.createElement('br'));
+                }
+                if (isInline(contentSibling(paragraph, 'nextSibling'))) {
+                    paragraph.after(li.ownerDocument.createElement('br'));
+                }
                 paragraph.replaceWith(...Array.from(paragraph.childNodes));
             }
         }

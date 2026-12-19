@@ -490,13 +490,24 @@ describe('Process', function () {
     it('Keeps every child of a list item when unwrapping its paragraphs', function () {
         assert.equal(
             processHtml('<ul><li><p>First</p><p><strong>Second</strong></p></li></ul>'),
-            '<ul><li>First<strong>Second</strong></li></ul>'
+            '<ul><li>First<br><strong>Second</strong></li></ul>'
         );
         assert.equal(
             processHtml('<ul><li><p>Parent</p><ul><li>Child</li></ul></li></ul>'),
             '<ul><li>Parent<ul><li>Child</li></ul></li></ul>'
         );
-        assert.equal(processHtml('<ul><li>Before<p>Body</p>After</li></ul>'), '<ul><li>BeforeBodyAfter</li></ul>');
+        assert.equal(
+            processHtml('<ul><li>Before<p>Body</p>After</li></ul>'),
+            '<ul><li>Before<br>Body<br>After</li></ul>'
+        );
+    });
+
+    it('Adds no line break beside a nested list or whitespace', function () {
+        assert.equal(
+            processHtml('<ul><li>\n<p>One</p>\n<ul><li>Child</li></ul>\n<p>Two</p>\n</li></ul>'),
+            '<ul><li>\nOne\n<ul><li>Child</li></ul>\nTwo\n</li></ul>'
+        );
+        assert.equal(processHtml('<ul><li>\n<p>One</p>\n<p>Two</p>\n</li></ul>'), '<ul><li>\nOne\n<br>Two\n</li></ul>');
     });
 
     it('Builds dated live URLs', function () {
