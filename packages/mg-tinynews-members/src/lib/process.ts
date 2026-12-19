@@ -1,10 +1,12 @@
+import type {TinynewsMember, TinynewsMemberRow, TinynewsMembersContext} from './types.js';
+
 const emailFields = ['Email', 'email'];
 const firstNameFields = ['Name', 'First name'];
 const lastNameFields = ['Surname', 'Last name'];
 const createdAtFields = ['Created at', 'Date added'];
 const statusFields = ['Status', 'status'];
 
-const colMapper = (opts, obj) => {
+const colMapper = (opts: string[], obj: TinynewsMemberRow): string | undefined => {
     let keys = Object.keys(obj);
 
     let useThis;
@@ -18,17 +20,18 @@ const colMapper = (opts, obj) => {
     return useThis;
 };
 
-const processMember = tMember => {
-    const email = colMapper(emailFields, tMember);
+const processMember = (tMember: TinynewsMemberRow): TinynewsMember => {
+    const email = colMapper(emailFields, tMember) as string;
     const firstName = colMapper(firstNameFields, tMember);
     const lastName = colMapper(lastNameFields, tMember);
-    const createdAt = colMapper(createdAtFields, tMember);
-    const status = colMapper(statusFields, tMember);
+    const createdAt = colMapper(createdAtFields, tMember) as string;
+    // Numeric statuses are kept from the JS version, though CSV values are always strings
+    const status = colMapper(statusFields, tMember) as string | number | undefined;
 
-    let member = {
+    let member: TinynewsMember = {
         email: email,
         name: [firstName, lastName]
-            .map(e => e.trim())
+            .map(e => (e as string).trim())
             .join(' ')
             .trim(),
         complimentary_plan: false,
@@ -53,11 +56,10 @@ const processMember = tMember => {
     return member;
 };
 
-export default async (input, ctx) => {
-    const {options} = ctx;
+export default async (input: TinynewsMemberRow[], ctx: TinynewsMembersContext): Promise<TinynewsMember[]> => {
     ctx.logs = [];
 
-    const processed = await input.map(member => processMember(member, options));
+    const processed = await input.map(member => processMember(member));
 
     return processed;
 };
