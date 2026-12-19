@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {URL} from 'node:url';
+import {URL, fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import process from '../index.js';
 
-const __dirname = new URL('.', import.meta.url).pathname;
+const __dirname = fileURLToPath(new URL('../../src/test/', import.meta.url));
 
 const expectedKeys = ['email', 'name', 'complimentary_plan', 'created_at', 'labels', 'subscribed_to_emails'];
 
