@@ -1,8 +1,13 @@
 import {Listr} from 'listr2';
+import type {ListrRendererFactory, ListrTask} from 'listr2';
 import smartRenderer from './smart-renderer.js';
+import type {TaskRunnerOptions} from './types.js';
 
-export default (tasks, options = {}) => {
-    let nonVerboseRenderer = options.renderer || smartRenderer;
+export default (
+    tasks: ListrTask<any, any, any> | ListrTask<any, any, any>[],
+    options: TaskRunnerOptions = {}
+): Listr<any, any, any> => {
+    let nonVerboseRenderer = options.renderer || (smartRenderer as unknown as ListrRendererFactory);
 
     options.renderer = options.verbose ? 'verbose' : nonVerboseRenderer;
     options.exitOnError = options.exitOnError || false;
