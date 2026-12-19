@@ -4,18 +4,87 @@ import escapeStringRegexp from 'escape-string-regexp';
 const {processFragment} = domUtils;
 const {cleanURL} = stringUtils;
 
+/** Maps a cleaned URL (host/path, no protocol or query params) to its new relative path. */
+export type LinkMap = Record<string, string>;
+
+/** A tag or author attached to a post, as produced by a source adapter. */
+export interface LinkedResource {
+    url: string;
+    data: {
+        slug: string;
+    };
+}
+
+/** A post as produced by a source adapter, before conversion to Ghost JSON. */
+export interface LinkFixerPost {
+    url?: string;
+    data: {
+        slug: string;
+        tags?: LinkedResource[];
+        authors?: LinkedResource[];
+        author?: LinkedResource;
+    };
+}
+
+/** The migration context read by `buildMap()`. Posts are read from `result.posts`, falling back to `data.posts`. */
+export interface BuildMapContext {
+    options: {
+        datedPermalinks?: string;
+        [key: string]: unknown;
+    };
+    result?: {
+        posts?: LinkFixerPost[];
+    };
+    data?: {
+        posts?: LinkFixerPost[];
+    };
+}
+
+/** The migration context read by `fix()`, holding Ghost JSON in `result.data`. */
+export interface FixContext {
+    result: {
+        data: Record<string, Record<string, unknown>[]>;
+    };
+    errors: unknown[];
+}
+
+/** The listr task passed to `fix()`. */
+export interface FixTaskWrapper {
+    skip(message: string): void;
+}
+
+/** A listr task returned by `fix()`. */
+export interface FixTask {
+    title: string;
+    task: () => Promise<void>;
+}
+
+/** A post with field accessors, such as a `PostContext` from `@tryghost/mg-context`. */
+export interface FixablePost {
+    get(field: string): string | null | undefined;
+    set(field: string, value: string): unknown;
+    schema?: {
+        shape?: Record<string, unknown>;
+    };
+}
+
+/** Returns the new relative path for a cleaned URL, or a falsy value if there is no match. */
+export type LinkLookup = (cleanedUrl: string) => string | null | undefined;
+
+type LexicalObject = Record<string, unknown>;
+
 // @TODO: expand this list
 const htmlFields = ['html'];
 const lexicalFields = ['lexical'];
 
-const isHTMLField = field => htmlFields.includes(field);
-const isLexicalField = field => lexicalFields.includes(field);
+const isHTMLField = (field: string) => htmlFields.includes(field);
+const isLexicalField = (field: string) => lexicalFields.includes(field);
 
-function mapObject(obj, fn) {
+function mapObject(obj: LexicalObject, fn: (key: string, value: unknown) => unknown): LexicalObject {
     return Object.fromEntries(
         Object.entries(obj).map(([key, value]) => {
             if (typeof value === 'object' && value !== null) {
-                return [key, mapObject(value, fn)];
+                return [key, mapObject(value as LexicalObject, fn)];
             }
             return [key, fn(key, value)];
         })
@@ -23,25 +92,27 @@ function mapObject(obj, fn) {
 }
 
 export default class LinkFixer {
+    linkMap: LinkMap;
+
     constructor() {
         this.linkMap = {};
     }
 
     // Delegate to shared utility; kept as static + instance for backward compatibility
-    static cleanURL(url) {
+    static cleanURL(url: string): string {
         return cleanURL(url);
     }
 
-    cleanURL(url) {
+    cleanURL(url: string): string {
         return cleanURL(url);
     }
 
-    buildMap(ctx) {
+    buildMap(ctx: BuildMapContext): void {
         if (!ctx?.result?.posts && !ctx?.data?.posts) {
             return;
         }
 
-        const theDataToParse = ctx?.result?.posts ?? ctx?.data?.posts;
+        const theDataToParse = (ctx?.result?.posts ?? ctx?.data?.posts)!;
 
         // @TODO: support for custom taxonomies
         theDataToParse.forEach(({url, data}) => {
@@ -121,15 +192,15 @@ export default class LinkFixer {
     /**
      * Cross-populate the linkMap so that every known path is accessible via every provided domain.
      * Call after buildMap() when the source site used multiple domains.
-     * @param {String|String[]} urls One or more site URLs
+     * @param urls One or more site URLs
      */
-    expandForDomains(urls) {
-        const siteURLs = [].concat(urls || []).filter(Boolean);
+    expandForDomains(urls: string | string[] | null | undefined): void {
+        const siteURLs = ([] as string[]).concat(urls || []).filter(Boolean);
         if (siteURLs.length < 2) {
             return;
         }
         const hosts = siteURLs.map(u => new URL(u).host);
-        const pathMap = {};
+        const pathMap: LinkMap = {};
         for (const [key, value] of Object.entries(this.linkMap)) {
             for (const host of hosts) {
                 if (key.startsWith(host + '/')) {
@@ -145,7 +216,7 @@ export default class LinkFixer {
         }
     }
 
-    async processHTML(html) {
+    async processHTML(html: string): Promise<string> {
         return processFragment(html, parsed => {
             for (const el of parsed.$('a')) {
                 let href = el.getAttribute('href');
@@ -166,12 +237,12 @@ export default class LinkFixer {
         });
     }
 
-    async processLexical(lexical) {
+    async processLexical(lexical: string): Promise<string> {
         const parsedLexical = JSON.parse(lexical);
 
         const mappedObject = mapObject(parsedLexical, (key, value) => {
             if (key === 'url') {
-                let updatedURL = LinkFixer.cleanURL(value);
+                let updatedURL = LinkFixer.cleanURL(value as string);
 
                 return this.linkMap[updatedURL] || value;
             } else {
@@ -188,10 +259,10 @@ export default class LinkFixer {
      * The lookupFn receives a cleaned URL (host/path, no protocol or query params) and
      * should return the new relative path, or null/undefined if no match.
      *
-     * @param {Object} post Object with get(field) and set(field, value) methods
-     * @param {Function} lookupFn (cleanedUrl: string) => string | null
+     * @param post Object with get(field) and set(field, value) methods
+     * @param lookupFn (cleanedUrl: string) => string | null
      */
-    async fixPost(post, lookupFn) {
+    async fixPost(post: FixablePost, lookupFn: LinkLookup): Promise<void> {
         for (const field of htmlFields) {
             const value = post.get(field);
             if (!value) {
@@ -229,7 +300,7 @@ export default class LinkFixer {
             const parsed = JSON.parse(value);
             const mapped = mapObject(parsed, (key, val) => {
                 if (key === 'url') {
-                    const cleanedURL = LinkFixer.cleanURL(val);
+                    const cleanedURL = LinkFixer.cleanURL(val as string);
                     return lookupFn(cleanedURL) || val;
                 }
                 return val;
@@ -238,8 +309,8 @@ export default class LinkFixer {
         }
     }
 
-    fix(ctx, task) {
-        let tasks = [];
+    fix(ctx: FixContext, task: FixTaskWrapper): FixTask[] | undefined {
+        let tasks: FixTask[] = [];
         let json = ctx.result;
 
         if (Object.keys(this.linkMap).length === 0) {
@@ -258,7 +329,7 @@ export default class LinkFixer {
                             title: `${type}: ${resource.slug} ${field}`,
                             task: async () => {
                                 try {
-                                    resource[field] = await this.processLexical(value);
+                                    resource[field] = await this.processLexical(value as string);
                                 } catch (error) {
                                     ctx.errors.push(error);
                                     throw error;
@@ -271,7 +342,7 @@ export default class LinkFixer {
                             title: `${type}: ${resource.slug} ${field}`,
                             task: async () => {
                                 try {
-                                    resource[field] = await this.processHTML(value);
+                                    resource[field] = await this.processHTML(value as string);
                                 } catch (error) {
                                     ctx.errors.push(error);
                                     throw error;
