@@ -299,8 +299,8 @@ importers:
         specifier: 'catalog:'
         version: 6.0.1
       cli-truncate:
-        specifier: 6.2.0
-        version: 6.2.0
+        specifier: 6.2.1
+        version: 6.2.1
       elegant-spinner:
         specifier: 3.0.0
         version: 3.0.0
@@ -4678,8 +4678,8 @@ packages:
     resolution: {integrity: sha512-bXfOC4QcT1tKXGorxL3wbJm6XJPDqEnij2gQ2m7ESQuE+/z9YFIWnl/5RpTiKWbMq3EVKR4fRLJGn6DVfu0mpw==}
     engines: {node: '>=18.20'}
 
-  cli-truncate@6.2.0:
-    resolution: {integrity: sha512-5uyZew3nYoDgyltqSI8OER6DuyecorYOSVDAXl9wQ9Y8Re/HaQ/5qP0HmTUOUQqmvtpB+mlsf1gG/FUS3U1gLQ==}
+  cli-truncate@6.2.1:
+    resolution: {integrity: sha512-9XyA3V3uYEqGN+KxWsa5fFnE6ONab9+nkyhUzJNRDMxZc13FHooOQYoJ41U/g2rlQoeHoOEGgk2qh0VRKR99TA==}
     engines: {node: '>=22'}
 
   cli-width@4.1.0:
@@ -9792,10 +9792,11 @@ snapshots:
 
   cli-spinners@3.4.0: {}
 
-  cli-truncate@6.2.0:
+  cli-truncate@6.2.1:
     dependencies:
       slice-ansi: 10.0.1
       string-width: 8.3.0
+      strip-ansi: 7.2.0
 
   cli-width@4.1.0: {}
 
@@ -10631,7 +10632,7 @@ snapshots:
 
   listr2@11.4.1:
     dependencies:
-      cli-truncate: 6.2.0
+      cli-truncate: 6.2.1
       log-update: 8.0.0
       wrap-ansi: 10.0.2
 
