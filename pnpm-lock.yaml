@@ -1085,8 +1085,8 @@ importers:
   packages/mg-stripe:
     dependencies:
       '@inquirer/input':
-        specifier: 7.0.0
-        version: 7.0.0(@types/node@26.6.12)
+        specifier: 7.0.1
+        version: 7.0.1(@types/node@26.6.12)
       '@inquirer/prompts':
         specifier: 10.0.0
         version: 10.0.0(@types/node@26.6.12)
@@ -2554,6 +2554,15 @@ packages:
       '@types/node':
         optional: true
 
+  '@inquirer/core@14.0.1':
+    resolution: {integrity: sha512-r1QbucaeoYC+3Qf5xyE15dlXRT1JWM0Xt6iXA1i9CmKuohI0GevFC1ApN+uVF+YroX169AnFH3LaoZ4U6pg9qw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   '@inquirer/editor@7.0.0':
     resolution: {integrity: sha512-yhanYrtndTgbhUghnkz14kziJ7FcBxnrR4aTMadyZ/lwQppczbws/F+xj7igaGr7MG5ohSqPE6wDgz0LSmIl/Q==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -2585,8 +2594,8 @@ packages:
     resolution: {integrity: sha512-ky0IXEptzTbT/z8OhIbk2L/jl3VMHMsdROXZPgMgsrdZQrMaTumKVA9hydmSt9nJnhBTdDKY3yF5u1/0sBJQ4A==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  '@inquirer/input@7.0.0':
-    resolution: {integrity: sha512-Tl6YSx4yCkkyVVM5sfjI/iH7kCPqa7XDBb5mMb8q3ND8F4Jr9CEEksbsuRPIYLkIy+I5jK6k0t8nL0SSD3gGDA==}
+  '@inquirer/input@7.0.1':
+    resolution: {integrity: sha512-h40M8uDcl/GcyXNc8J0PhtVw5BObi5ZL9qxpocg3rDnaYScy0YFCIkZCz3+LAp2ymuETzmLbg2lUjx2mBs4Sag==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@types/node': '>=18'
@@ -7744,6 +7753,19 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.12
 
+  '@inquirer/core@14.0.1(@types/node@26.6.12)':
+    dependencies:
+      '@inquirer/ansi': 3.0.0
+      '@inquirer/figures': 3.0.0
+      '@inquirer/type': 5.1.0(@types/node@26.6.12)
+      cli-width: 4.1.0
+      fast-string-width: 3.0.2
+      fast-wrap-ansi: 0.2.2
+      mute-stream: 4.0.0
+      signal-exit: 4.1.0
+    optionalDependencies:
+      '@types/node': 26.6.12
+
   '@inquirer/editor@7.0.0(@types/node@26.6.12)':
     dependencies:
       '@inquirer/core': 14.0.0(@types/node@26.6.12)
@@ -7768,9 +7790,9 @@ snapshots:
 
   '@inquirer/figures@3.0.0': {}
 
-  '@inquirer/input@7.0.0(@types/node@26.6.12)':
+  '@inquirer/input@7.0.1(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
+      '@inquirer/core': 14.0.1(@types/node@26.6.12)
       '@inquirer/type': 5.1.0(@types/node@26.6.12)
     optionalDependencies:
       '@types/node': 26.6.12
@@ -7796,7 +7818,7 @@ snapshots:
       '@inquirer/confirm': 8.0.0(@types/node@26.6.12)
       '@inquirer/editor': 7.0.0(@types/node@26.6.12)
       '@inquirer/expand': 7.0.0(@types/node@26.6.12)
-      '@inquirer/input': 7.0.0(@types/node@26.6.12)
+      '@inquirer/input': 7.0.1(@types/node@26.6.12)
       '@inquirer/number': 6.0.0(@types/node@26.6.12)
       '@inquirer/password': 7.0.0(@types/node@26.6.12)
       '@inquirer/rawlist': 7.0.0(@types/node@26.6.12)
