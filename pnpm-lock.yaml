@@ -540,8 +540,8 @@ importers:
         specifier: 'catalog:'
         version: 15.1.0
       markdown-it-footnote:
-        specifier: 4.0.0
-        version: 4.0.0
+        specifier: 4.1.0
+        version: 4.1.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -5568,6 +5568,9 @@ packages:
 
   markdown-it-footnote@4.0.0:
     resolution: {integrity: sha512-WYJ7urf+khJYl3DqofQpYfEYkZKbmXmwxQV8c8mO/hGIhgZ1wOe7R4HLFNwqx7TjILbnC98fuyeSsin19JdFcQ==}
+
+  markdown-it-footnote@4.1.0:
+    resolution: {integrity: sha512-k8Te+gc5NZgjTJvJQ9P26gGNaGD3YBmFdfJPdvvgLW5S4yoBAOH2FkLUzXkZQRLYi+5A+NnR2fCrv0w4Ozl4kQ==}
 
   markdown-it-image-lazy-loading@2.1.0:
     resolution: {integrity: sha512-xF9lyzMFeHFMGunXOqvjau9verFxKujbFDS9qWNpxNlochjQMOn/RLHJqaFn6QRxCu7g+4QIwROxKMwmlJuplw==}
@@ -10692,6 +10695,8 @@ snapshots:
       semver: 7.8.6
 
   markdown-it-footnote@4.0.0: {}
+
+  markdown-it-footnote@4.1.0: {}
 
   markdown-it-image-lazy-loading@2.1.0:
     dependencies:

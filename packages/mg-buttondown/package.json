@@ -48,6 +48,6 @@
     "@tryghost/mg-fs-utils": "workspace:*",
     "@tryghost/mg-utils": "workspace:*",
     "markdown-it": "catalog:",
-    "markdown-it-footnote": "4.0.0"
+    "markdown-it-footnote": "4.1.0"
   }
 }
