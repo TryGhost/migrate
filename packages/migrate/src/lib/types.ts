@@ -1,5 +1,8 @@
 /* c8 ignore start */
-import type {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import type {makeTaskRunner, TaskRunner} from '@tryghost/listr-smart-renderer';
+
+/** The listr task list a source's getTaskRunner returns. */
+export type {TaskRunner};
 
 /** One listr task, as makeTaskRunner takes them. */
 export type Task = Extract<Parameters<typeof makeTaskRunner>[0], unknown[]>[number];

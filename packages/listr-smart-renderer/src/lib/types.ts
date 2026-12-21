@@ -1,5 +1,5 @@
 /* c8 ignore start */
-import type {ListrBaseClassOptions, ListrRendererFactory, ListrRendererValue, ListrTaskObject} from 'listr2';
+import type {Listr, ListrBaseClassOptions, ListrRendererFactory, ListrRendererValue, ListrTaskObject} from 'listr2';
 
 /** Options read by SmartRenderer, passed to it by listr2 as the renderer options. */
 export interface SmartRendererOptions {
@@ -27,4 +27,7 @@ export type TaskRunnerOptions = Omit<ListrBaseClassOptions<any, any, any>, 'rend
     topLevel?: boolean;
     [key: string]: any;
 };
+
+/** The listr2 task list makeTaskRunner returns. */
+export type TaskRunner = Listr<any, any, any>;
 /* c8 ignore stop */

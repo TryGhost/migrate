@@ -17,7 +17,7 @@ import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -362,7 +362,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
     ];
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {...defaultOptions, ...suppliedOptions} as GhostSourceOptions;
     let tasks: Task[] = [];
 

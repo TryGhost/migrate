@@ -13,7 +13,7 @@ import {discover, ingest, map} from '@tryghost/mg-letterdrop';
 import type {LetterdropOptions} from '@tryghost/mg-letterdrop';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -355,7 +355,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
     return runner;
 };
 
-const getTaskRunner = (options: Argv) => {
+const getTaskRunner = (options: Argv): TaskRunner => {
     if (options.info) {
         return makeTaskRunner(getInfoTaskList(options), {...options, topLevel: true});
     }

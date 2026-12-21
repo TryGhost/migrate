@@ -13,7 +13,7 @@ import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {discover, ingest, map, wpCDNToLocal} from '@tryghost/mg-wp-api';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {DiscoverResult, WpApiOptions} from '@tryghost/mg-wp-api';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -525,7 +525,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
     return runner;
 };
 
-const getTaskRunner = (options: Argv) => {
+const getTaskRunner = (options: Argv): TaskRunner => {
     if (options.info) {
         return makeTaskRunner(getInfoTaskList(options), {...options, topLevel: true});
     }

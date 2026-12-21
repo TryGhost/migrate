@@ -14,7 +14,7 @@ import type {Readable} from 'node:stream';
 import type {JsonObject, MappingSummary, MigrateBase, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {TinyNewsInput, TinyNewsOptions} from '@tryghost/mg-tinynews';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -85,7 +85,7 @@ const scrapeConfig = {
 /** The export's JSON files, in the order they are read. */
 const INPUT_FILES = ['articles', 'pages', 'newsletters', 'authors'];
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

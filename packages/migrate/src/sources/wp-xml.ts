@@ -13,7 +13,7 @@ import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {ingest, map, sourceSite, sourceUrl} from '@tryghost/mg-wp-xml';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {WordPressOptions} from '@tryghost/mg-wp-xml';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -137,7 +137,7 @@ const postProcessor = (scrapedData: Record<string, any>, _data: unknown, options
     return scrapedData;
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

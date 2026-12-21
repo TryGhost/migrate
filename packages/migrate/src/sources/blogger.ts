@@ -10,7 +10,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map} from '@tryghost/mg-blogger';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const scrapeConfig = {
     posts: {
@@ -56,7 +56,7 @@ const postProcessor = (scrapedData: Record<string, any>, data: unknown, options:
     return scrapedData;
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options: Argv = {
         scrape: ['all'],
         zip: true,

@@ -11,7 +11,7 @@ import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors'
 import type {Readable} from 'node:stream';
 import type {MappingSummary} from '@tryghost/mg-context';
 import type {CuratedOptions} from '@tryghost/mg-curated-export';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -47,7 +47,7 @@ interface CuratedContext extends RunContext {
     failedReport?: string;
 }
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         zip: true,
         cache: true,

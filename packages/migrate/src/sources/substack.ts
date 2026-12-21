@@ -14,7 +14,7 @@ import type {ScrapedData, ScrapedRelation, SubstackOptions} from '@tryghost/mg-s
 import {slugify} from '@tryghost/string';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 /** The CLI options this runner reads; the rest pass through to mg-substack. */
 interface SourceOptions extends SubstackOptions {
@@ -258,7 +258,7 @@ const postProcessor = (scrapedData: RawScrapedData, data: unknown, options?: {us
     return scrapedData;
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

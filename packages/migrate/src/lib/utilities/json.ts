@@ -3,7 +3,7 @@ import mgHtmlLexical from '@tryghost/mg-html-lexical';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {slugify} from '@tryghost/string';
 import {hydrate} from '@tryghost/mg-json';
-import type {Argv, RunContext, Task} from '../types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../types.js';
 
 type JsonTaskType = 'html' | 'slugify' | 'email';
 
@@ -131,7 +131,7 @@ const jsonTasks = {
     }
 };
 
-const getTaskRunner = (type: JsonTaskType, pathToJSON: string, options: Argv) => {
+const getTaskRunner = (type: JsonTaskType, pathToJSON: string, options: Argv): TaskRunner => {
     let tasks: Task[] = [
         {
             title: 'Initializing',

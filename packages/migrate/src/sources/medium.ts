@@ -13,7 +13,7 @@ import {ingest, map, applyScrapedData, postUrl} from '@tryghost/mg-medium-export
 import type {MediumOptions, MediumRelation, ScrapedData} from '@tryghost/mg-medium-export';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 /** The CLI options this runner reads; the rest pass through to mg-medium-export. */
 interface SourceOptions extends MediumOptions {
@@ -169,7 +169,7 @@ const postProcessor = (scrapedData: RawScrapedData) => {
     return scrapedData;
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

@@ -5,7 +5,7 @@ import csvIngest from '@tryghost/mg-tinynews-members';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
 import type {TinynewsMember, TinynewsMembersOptions} from '@tryghost/mg-tinynews-members';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 
@@ -23,7 +23,7 @@ interface TinynewsMembersRunContext extends RunContext {
     outputFile: {path: string};
 }
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = suppliedOptions as TinynewsMembersRunOptions;
     let tasks: Task[] = [
         {

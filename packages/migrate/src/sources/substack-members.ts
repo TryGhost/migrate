@@ -6,7 +6,7 @@ import csvIngest from '@tryghost/mg-substack-members-csv';
 import type {SubstackMember, SubstackMembersLog, SubstackMembersOptions} from '@tryghost/mg-substack-members-csv';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 /** The run context, which csvIngest also reads its options and writes its logs to. */
 interface MembersContext extends RunContext {
@@ -32,7 +32,7 @@ const MEMBERS_IMPORT_FIELDS = [
  *
  * @param {Object} options
  */
-const getTaskRunner = (options: Argv) => {
+const getTaskRunner = (options: Argv): TaskRunner => {
     let tasks: Task[] = [
         {
             title: 'Initializing',

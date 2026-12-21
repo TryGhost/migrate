@@ -5,7 +5,7 @@ import csvIngest from '@tryghost/mg-curated-members-csv';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
 import type {CuratedMember, CuratedMembers, CuratedMembersOptions} from '@tryghost/mg-curated-members-csv';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 
@@ -42,7 +42,7 @@ const MEMBERS_IMPORT_FIELDS = [
  *
  * Wiring of the steps to migrate subscribers from Curated.
  */
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = suppliedOptions as CuratedMembersRunOptions;
     let tasks: Task[] = [
         {

@@ -8,9 +8,9 @@ import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, type ButtondownOptions} from '@tryghost/mg-buttondown';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options: Argv = {
         scrape: ['all'],
         zip: true,

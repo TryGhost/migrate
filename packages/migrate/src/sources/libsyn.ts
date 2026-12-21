@@ -13,7 +13,7 @@ import {ingest, map, siteUrl} from '@tryghost/mg-libsyn';
 import type {LibsynOptions} from '@tryghost/mg-libsyn';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -329,6 +329,6 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
     return runner;
 };
 
-const getTaskRunner = (options: Argv) => getFullTaskRunner(options);
+const getTaskRunner = (options: Argv): TaskRunner => getFullTaskRunner(options);
 
 export default {getTaskRunner};

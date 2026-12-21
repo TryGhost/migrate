@@ -4,9 +4,9 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import txtIngest from '@tryghost/mg-medium-members';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
-const getTaskRunner = (options: Argv) => {
+const getTaskRunner = (options: Argv): TaskRunner => {
     let tasks: Task[] = [
         {
             title: 'Initializing',

@@ -14,7 +14,7 @@ import type {Readable} from 'node:stream';
 import type {JsonObject, MappingSummary, MigrateBase, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {JekyllOptions} from '@tryghost/mg-jekyll-export';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -106,7 +106,7 @@ const postProcessor = (scrapedData: Record<string, any>) => {
     return scrapedData;
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

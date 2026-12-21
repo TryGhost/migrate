@@ -13,7 +13,7 @@ import type {Readable} from 'node:stream';
 import type {MappingSummary, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {ChorusOptions} from '@tryghost/mg-chorus';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -77,7 +77,7 @@ const scrapeConfig = {
     }
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options = {
         scrape: ['all'],
         zip: true,

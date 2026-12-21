@@ -12,7 +12,7 @@ import {ingest, map} from '@tryghost/mg-wix-csv';
 import type {WixOptions} from '@tryghost/mg-wix-csv';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
 
@@ -304,7 +304,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
     ];
 };
 
-const getTaskRunner = (suppliedOptions: Argv) => {
+const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options: WixCsvRunOptions = {...defaultOptions, ...suppliedOptions} as WixCsvRunOptions;
     const runner = makeTaskRunner(getFullTaskList(options), {...options, topLevel: true});
     const run = runner.run.bind(runner);

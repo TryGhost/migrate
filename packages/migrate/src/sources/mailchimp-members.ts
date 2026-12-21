@@ -4,7 +4,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import csvIngest from '@tryghost/mg-mailchimp-members';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
-import type {Argv, RunContext, Task} from '../lib/types.js';
+import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 /** The context a Mailchimp members run fills in. */
 interface MailchimpMembersContext extends RunContext {
@@ -14,7 +14,7 @@ interface MailchimpMembersContext extends RunContext {
     outputFile: {path: string};
 }
 
-const getTaskRunner = (options: Argv) => {
+const getTaskRunner = (options: Argv): TaskRunner => {
     let tasks: Task[] = [
         {
             title: 'Initializing',
