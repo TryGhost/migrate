@@ -12,6 +12,10 @@
   "bin": {
     "migrate": "./build/bin/cli.js"
   },
+  "exports": {
+    "./*": "./build/*",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "dev": "migrate",
     "migrate": "migrate",
