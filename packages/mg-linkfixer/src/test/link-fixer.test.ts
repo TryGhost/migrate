@@ -335,8 +335,7 @@ describe('expandForDomains', function () {
         const html = '<p><a href="https://olddomain.com/target-post/">old link</a></p>';
         const result = await fixer.processHTML(html);
 
-        assert.ok(result.includes('<a href="/target-post/">old link</a>'));
-        assert.ok(!result.includes('olddomain.com'));
+        assert.equal(result, '<p><a href="/target-post/">old link</a></p>');
     });
 
     it('Fixes Lexical links from alternate domains after expansion', async function () {

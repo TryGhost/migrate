@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {describe, it, before, after} from 'node:test';
 import {readZipEntries} from '../lib/read-zip.js';
-import {execSync} from 'node:child_process';
-import {unlink} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {readdirSync, unlink} from 'node:fs';
 import {URL, fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 const __dirname = fileURLToPath(new URL('../../src/test/', import.meta.url));
@@ -12,11 +12,14 @@ const doubleInputZipPath = join(__dirname, '/fixtures/posts-double.zip');
 
 describe('Read Zip', function () {
     before(function () {
-        execSync(`zip -r ${inputZipPath} *`, {
+        // Pass arguments directly, with no shell; the listing stands in for the shell's `*`
+        const entries = readdirSync(inputPath).filter(name => !name.startsWith('.'));
+
+        execFileSync('zip', ['-r', inputZipPath, ...entries], {
             cwd: inputPath
         });
 
-        execSync(`zip ${doubleInputZipPath} ${inputZipPath}`, {
+        execFileSync('zip', [doubleInputZipPath, inputZipPath], {
             cwd: inputPath
         });
     });
