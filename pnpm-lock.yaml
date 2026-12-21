@@ -1091,8 +1091,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(@types/node@26.6.12)
       '@inquirer/select':
-        specifier: 7.0.0
-        version: 7.0.0(@types/node@26.6.12)
+        specifier: 7.0.1
+        version: 7.0.1(@types/node@26.6.12)
       '@tryghost/pretty-cli':
         specifier: 'catalog:'
         version: 3.4.4
@@ -2545,15 +2545,6 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/core@14.0.0':
-    resolution: {integrity: sha512-bEX+PO/A65rycDAUr63SNejxncGGhEpF8DaVlkGe8xovBlQp+mPYM+P+e+0Y3ikShZ38oP2IadZubmrpkjrOeA==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
   '@inquirer/core@14.0.1':
     resolution: {integrity: sha512-r1QbucaeoYC+3Qf5xyE15dlXRT1JWM0Xt6iXA1i9CmKuohI0GevFC1ApN+uVF+YroX169AnFH3LaoZ4U6pg9qw==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -2641,15 +2632,6 @@ packages:
 
   '@inquirer/search@6.0.1':
     resolution: {integrity: sha512-8R3Ae44YSKsvPVtVL3vUKalPpP1ij5itV7OHjQrLt3rOUTlKObXLaMBGxArVbrdG4m9ELU8kKsvnD7J1bVFUzQ==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
-  '@inquirer/select@7.0.0':
-    resolution: {integrity: sha512-5OQuDgTvh1lCZUPOxr1btalGkEoNqwYYgYXq1Z/OHzY6521K7XdgaxDghWD8Zg1cHeOZoaBSlfW701xA1rB4Cg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@types/node': '>=18'
@@ -7742,19 +7724,6 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.12
 
-  '@inquirer/core@14.0.0(@types/node@26.6.12)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.1.0(@types/node@26.6.12)
-      cli-width: 4.1.0
-      fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
-      mute-stream: 4.0.0
-      signal-exit: 4.1.0
-    optionalDependencies:
-      '@types/node': 26.6.12
-
   '@inquirer/core@14.0.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/ansi': 3.0.0
@@ -7836,15 +7805,6 @@ snapshots:
   '@inquirer/search@6.0.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/core': 14.0.1(@types/node@26.6.12)
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.1.0(@types/node@26.6.12)
-    optionalDependencies:
-      '@types/node': 26.6.12
-
-  '@inquirer/select@7.0.0(@types/node@26.6.12)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
       '@inquirer/figures': 3.0.0
       '@inquirer/type': 5.1.0(@types/node@26.6.12)
     optionalDependencies:
