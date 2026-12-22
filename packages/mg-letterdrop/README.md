@@ -56,6 +56,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `assets`: Download assets (images, media, files)
         - `web`: No effect; Letterdrop posts are not scraped
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--subscribeLink`**
     - Provide a path that existing `/subscribe` anchors will link to e.g. `/join-us` or `#/portal/signup` (`#` characters need to be escaped with a `\`)
     - string - default: `#/portal/signup`

@@ -6,8 +6,6 @@ import {dirname, join} from 'node:path';
 import {Readable} from 'node:stream';
 import nock from 'nock';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {MigrateContext} from '@tryghost/mg-context';
-import AssetScraper from '@tryghost/mg-assetscraper-db';
 import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/letterdrop.js';
 import command from '../commands/letterdrop.js';
@@ -92,6 +90,7 @@ describe('Letterdrop context pipeline', () => {
     it('registers rereading, chunking, cache naming and report options', () => {
         assert.equal(command.defaults.rereadSource, false);
         assert.equal(command.defaults.postsPerFile, 2000);
+        assert.equal(command.defaults.assetConcurrency, 5);
         assert.equal(command.defaults.cacheName, null);
         assert.equal(command.defaults.report, false);
         assert.equal(command.defaults.tmpPath, null);
@@ -312,12 +311,8 @@ describe('Letterdrop context pipeline', () => {
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
-                assets!.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [
-                    ['Posts (1/1)', null],
-                    ['Tags (2/2)', null],
-                    ['Authors (1/1)', null]
-                ]
+                assets!.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
+                ['1/1 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
             );
             const entries = zipEntries(context.outputFile.path);
             const [result] = entries['ghost-import.json'].data.posts;
@@ -490,30 +485,16 @@ describe('Letterdrop context pipeline edge cases', () => {
         }
     });
 
-    it('labels asset progress by title, name or Ghost ID when an entity has no slug', async () => {
+    it('passes --assetConcurrency to the asset scraper', async () => {
         const fx = await setup();
-        const entities = [
-            {get: () => '', data: {title: 'A title'}},
-            {get: () => '', data: {name: 'A name'}},
-            {get: () => '', data: {}, ghostId: 'a-ghost-id'}
-        ];
-        const forEach = mock.method(MigrateContext.prototype, 'forEachAuthor', async (callback: any) => {
-            for (const entity of entities) {
-                await callback(entity);
-            }
-        });
-        const processAssets = mock.method(AssetScraper.prototype, 'processAssets', async () => {});
         try {
-            letterdrop([[post('1')]]);
-            const context: any = {};
-            await source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']}).run(context);
-            assert.deepEqual(
-                processAssets.mock.calls.slice(-3).map(call => call.arguments[0]),
-                entities
+            await assert.rejects(
+                source
+                    .getTaskRunner({...fx.options, zip: false, scrape: ['assets'], assetConcurrency: 0})
+                    .run({} as any),
+                /`concurrency` must be a positive integer/
             );
         } finally {
-            forEach.mock.restore();
-            processAssets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
