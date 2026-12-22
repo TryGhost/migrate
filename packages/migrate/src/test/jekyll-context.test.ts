@@ -12,6 +12,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import source from '../sources/jekyll.js';
 import command from '../commands/jekyll.js';
 import type {Argv, CommandOption, Sywac} from '../lib/types.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 /** Parsed JSON and migration contexts, which the tests inspect loosely. */
 type Json = Record<string, any>;
@@ -136,10 +137,10 @@ describe('Jekyll context pipeline', () => {
         const fx = await setup({...site, '_posts/undated.md': post({title: 'Undated'})});
         try {
             const first: Json = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 2, addTags: 'News'});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 2, addTags: 'News'});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 5, imported: 4, skipped: 1});
@@ -188,7 +189,7 @@ describe('Jekyll context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: Json = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addTags: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addTags: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 4);
@@ -207,9 +208,9 @@ describe('Jekyll context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Json = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /ENOENT/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, {'_posts/2024-01-01-fresh.md': post({title: 'Fresh'})});
@@ -379,13 +380,20 @@ describe('Jekyll context pipeline', () => {
             .reply(200, '<html><head></head><body></body></html>', {'Content-Type': 'text/html'});
         try {
             const context: Json = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['web'], wait_after_scrape: 1});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['web'], wait_after_scrape: 1});
             await runner.run(context);
             assert.ok(web.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '4 of 4 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (4/4)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                [
+                    null,
+                    'https://example.com/basic-post',
+                    'https://example.com/relative-links',
+                    'https://example.com/linking'
+                ]
             );
             // The second page failed to load, which is a warning; the draft was not fetched.
             assert.equal(context.warningCount, 1);
@@ -458,7 +466,7 @@ describe('Jekyll context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: Json = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
