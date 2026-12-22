@@ -11,6 +11,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import {MigrateContext} from '@tryghost/mg-context';
 import source from '../sources/blogger.js';
 import command from '../commands/blogger.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const KEY = 'test-key';
 const BLOG = '12345678';
@@ -145,10 +146,10 @@ describe('Blogger context pipeline', () => {
                 [OTHER]: [[post('4', {blog: {id: OTHER}, url: 'http://other.blogspot.com/2020/01/post-1.html'})]]
             });
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, blogID: [BLOG, OTHER], postsPerFile: 2});
+            const runner = recordRunner(source, {...fx.options, blogID: [BLOG, OTHER], postsPerFile: 2});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(requests, [`${BLOG}:1`, `${BLOG}:2`, `${OTHER}:1`]);
@@ -192,7 +193,7 @@ describe('Blogger context pipeline', () => {
             // A second run maps the stored records again; the API is no longer reachable.
             nock.cleanAll();
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, blogID: [OTHER], addTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, blogID: [OTHER], addTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.deepEqual(reused.summary, {selected: 1, imported: 1, skipped: 0});
@@ -258,9 +259,9 @@ describe('Blogger context pipeline', () => {
             closed(invalid);
 
             const failed: any = {};
-            const runner = source.getTaskRunner({...fx.options, apiKey: 'wrong', rereadSource: true});
+            const runner = recordRunner(source, {...fx.options, apiKey: 'wrong', rereadSource: true});
             await assert.rejects(runner.run(failed), /400 API key not valid/);
-            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             const failedReport = JSON.parse(await readFile(failed.failedReport, 'utf8'));
             assert.equal(JSON.stringify(failedReport).includes('wrong'), false);
             closed(failed);
@@ -313,7 +314,7 @@ describe('Blogger context pipeline', () => {
                     '<html><head><title>Scraped title</title><meta name="description" content="Scraped description"><meta property="og:image" content="https://example.com/og.jpg"></head><body></body></html>'
                 );
             const context: any = {};
-            const runner = source.getTaskRunner({
+            const runner = recordRunner(source, {
                 ...fx.options,
                 zip: false,
                 scrape: ['web'],
@@ -322,9 +323,11 @@ describe('Blogger context pipeline', () => {
             await runner.run(context);
             assert.ok(page.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '2 of 2 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (2/2)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['http://example.blogspot.com/2020/01/post-1.html', null]
             );
             const result = await imported(context);
             const meta = result.posts_meta.find((row: any) => row.post_id === result.posts[0].id);
@@ -370,7 +373,7 @@ describe('Blogger context pipeline', () => {
                 .get('/-abc/s2000/photo.jpg')
                 .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
