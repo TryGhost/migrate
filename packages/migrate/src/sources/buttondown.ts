@@ -7,7 +7,7 @@ import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, type ButtondownOptions} from '@tryghost/mg-buttondown';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
@@ -67,25 +67,20 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: RunContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.pathToZip}`;
-                        await ingest(options.pathToZip, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Buttondown content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.pathToZip}`});
+                    await ingest(options.pathToZip, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Buttondown content'});
                 }
+                task.update({output: null});
             }
         },
         {
             title: 'Map Buttondown content',
             task: async (ctx: RunContext, task) => {
                 ctx.summary = await map(options as ButtondownOptions, ctx.migrateContext);
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Buttondown email was invalid. See the migration report.');
                 }
@@ -94,7 +89,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: RunContext) => !ctx.allowScrape.assets,
-            task: (ctx: RunContext, task) => ctx.assetScraper.processContext(ctx.migrateContext, task)
+            task: (ctx: RunContext) => ctx.assetScraper.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -190,7 +185,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;

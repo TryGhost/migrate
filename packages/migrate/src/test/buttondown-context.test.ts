@@ -10,6 +10,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {MigrateContext} from '@tryghost/mg-context';
 import source from '../sources/buttondown.js';
 import command from '../commands/buttondown.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const SITE = 'https://example.com';
 
@@ -120,10 +121,10 @@ describe('Buttondown context pipeline', () => {
         const fx = await setup([email('first'), email('second'), email('bad', {publish_date: 'never'})]);
         try {
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -154,7 +155,7 @@ describe('Buttondown context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -168,9 +169,9 @@ describe('Buttondown context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: any = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /Unable to read zip file/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, [email('fourth'), email('fifth')], {fourth: 'Fourth'});
@@ -329,7 +330,7 @@ describe('Buttondown context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
