@@ -12,6 +12,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import source from '../sources/tinynews.js';
 import command from '../commands/tinynews.js';
 import type {Argv, CommandOption, Sywac} from '../lib/types.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 /** Parsed JSON and migration contexts, which the tests inspect loosely. */
 type Json = Record<string, any>;
@@ -142,10 +143,10 @@ describe('Tiny News context pipeline', () => {
             const pages = JSON.parse(await readFile(fx.files.pages, 'utf8'));
             await writeFile(fx.files.pages, JSON.stringify([...pages, {id: 99, slug: 'broken', translations: []}]));
             const first: Json = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 4});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 4});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 8, imported: 7, skipped: 1});
@@ -202,7 +203,7 @@ describe('Tiny News context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(join(fx.directory, 'input'), {recursive: true});
             const reused: Json = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 7);
@@ -216,9 +217,9 @@ describe('Tiny News context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Json = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /ENOENT/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await mkdir(join(fx.directory, 'input'));
@@ -389,13 +390,23 @@ describe('Tiny News context pipeline', () => {
             .reply(200, empty, {'Content-Type': 'text/html'});
         try {
             const context: Json = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['web'], wait_after_scrape: 1});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['web'], wait_after_scrape: 1});
             await runner.run(context);
             assert.ok(web.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '7 of 7 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (7/7)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                [
+                    'https://demo-site.example.com/articles/testing/all-embeds-and-formatting',
+                    'https://demo-site.example.com/articles/community/images',
+                    'https://demo-site.example.com/articles/community/all-embeds',
+                    'https://demo-site.example.com/about',
+                    null,
+                    'https://demo-site.example.com/newsletters/weekly-roundup-1',
+                    'https://demo-site.example.com/newsletters/weekly-roundup-2'
+                ]
             );
             // The second page failed to load, which is a warning; the draft page was not fetched.
             assert.equal(context.warningCount, 1);
@@ -487,7 +498,7 @@ describe('Tiny News context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: Json = {};
-            const runner = source.getTaskRunner({
+            const runner = recordRunner(source, {
                 ...fx.options,
                 pages: null,
                 newsletters: null,
