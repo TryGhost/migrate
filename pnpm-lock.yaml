@@ -336,12 +336,12 @@ importers:
       '@tryghost/errors':
         specifier: 'catalog:'
         version: 3.4.8
-      '@tryghost/listr-smart-renderer':
-        specifier: workspace:*
-        version: link:../listr-smart-renderer
       '@tryghost/mg-fs-utils':
         specifier: workspace:*
         version: link:../mg-fs-utils
+      '@tryghost/mg-queue':
+        specifier: workspace:*
+        version: link:../mg-queue
       '@tryghost/string':
         specifier: 'catalog:'
         version: 0.3.11

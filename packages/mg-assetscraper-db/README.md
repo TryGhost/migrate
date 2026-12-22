@@ -16,7 +16,7 @@ Downloads remote assets from Ghost migration data and replaces URLs with local G
 import AssetScraper from '@tryghost/mg-assetscraper-db';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {MigrateContext} from '@tryghost/mg-context';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
 
 // Create file cache for storing downloaded assets
 const fileCache = new fsUtils.FileCache('my-migration');
@@ -38,11 +38,11 @@ const scraper = new AssetScraper(fileCache, {
 await scraper.init();
 
 // Download the assets and update the posts, tags, and authors that use them
-const taskRunner = makeTaskRunner({
+const queue = new Queue({renderer: 'dynamic'});
+await queue.run([{
     title: 'Fetch assets',
-    task: (ctx, task) => scraper.processContext(context, task)
-}, {topLevel: true});
-await taskRunner.run();
+    task: async () => scraper.processContext(context)
+}]);
 
 // Check for any failed downloads
 console.log(scraper.failedDownloads);
@@ -51,7 +51,7 @@ scraper.close();
 await context.close();
 ```
 
-`processContext` works with [mg-context](../mg-context)'s `MigrateContext`, and saves each post, tag, and author for you. Each one has a task, with the assets being downloaded listed beneath it. Posts, tags, and authors are each numbered separately. With more than 30 in total, only the active ones are listed:
+`processContext` returns subtasks for [mg-queue](../mg-queue). It works with [mg-context](../mg-context)'s `MigrateContext`, and saves each post, tag, and author for you. Each one has a task, with the assets being downloaded listed beneath it. Posts, tags, and authors are each numbered separately. With more than 30 in total, only the active ones are listed:
 
 ```
 › Fetch assets
@@ -69,7 +69,7 @@ Pass the path to a Ghost JSON export file before the options, and use `processJs
 ```javascript
 import AssetScraper from '@tryghost/mg-assetscraper-db';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
 
 const fileCache = new fsUtils.FileCache('my-migration');
 
@@ -81,11 +81,11 @@ const scraper = new AssetScraper(fileCache, '/path/to/export.json', {
 
 await scraper.init();
 
-const taskRunner = makeTaskRunner({
+const queue = new Queue({renderer: 'dynamic'});
+await queue.run([{
     title: 'Fetch assets',
-    task: (ctx, task) => scraper.processJson(task)
-}, {topLevel: true});
-await taskRunner.run();
+    task: async () => scraper.processJson()
+}]);
 
 // Save the export with its new asset paths
 await scraper.writeUpdatedJson('/path/to/output.json');
@@ -165,14 +165,14 @@ const scraper = new AssetScraper(fileCache, {
 
 > **Deprecated:** use `processContext()` for new migrations, or `processJson()` for Ghost JSON export files.
 
-`getTasks()` returns a list with a single task, which runs `processJson()`. Its tasks, `concurrency`, and failed downloads all work the same way, and `processJson()` also accepts the data objects described here.
+`getTasks()` returns a list with a single [Listr](https://listr2.kilic.dev) task, which runs `processJson()`. The post and asset being processed are shown as the task's output, rather than each having a task. `concurrency` and failed downloads work the same way, and `processJson()` also accepts the data objects described here.
 
 ### Scrape from data objects
 
 ```javascript
 import AssetScraper from '@tryghost/mg-assetscraper-db';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Listr} from 'listr2';
 
 // Create file cache for storing downloaded assets
 const fileCache = new fsUtils.FileCache('my-migration');
@@ -198,9 +198,7 @@ await scraper.init();
 
 // Run asset scraping tasks
 const tasks = scraper.getTasks();
-const taskRunner = makeTaskRunner(tasks, {
-    concurrent: 5
-});
+const taskRunner = new Listr(tasks);
 await taskRunner.run();
 
 // Check for any failed downloads
@@ -214,7 +212,7 @@ Instead of passing data objects, you can pass a path to a Ghost JSON export file
 ```javascript
 import AssetScraper from '@tryghost/mg-assetscraper-db';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Listr} from 'listr2';
 
 const fileCache = new fsUtils.FileCache('my-migration', {
     tmpPath: '/path/to/tmp',
@@ -228,11 +226,7 @@ const scraper = new AssetScraper(fileCache, {
 await scraper.init();
 
 const tasks = scraper.getTasks();
-const taskRunner = makeTaskRunner(tasks, {
-    verbose: false,
-    exitOnError: false,
-    concurrent: false
-});
+const taskRunner = new Listr(tasks);
 await taskRunner.run();
 
 // Write the updated JSON with local asset references

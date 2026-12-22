@@ -5,13 +5,13 @@ import {createHash} from 'node:crypto';
 import {setImmediate} from 'node:timers/promises';
 import errors from '@tryghost/errors';
 import {slugify} from '@tryghost/string';
-// Subtasks are created via task.newListr() instead of makeTaskRunner
+import {Queue, Subtasks} from '@tryghost/mg-queue';
+import type {Task} from '@tryghost/mg-queue';
 import {fileTypeFromBuffer} from 'file-type';
 import escapeStringRegexp from 'escape-string-regexp';
 import AssetCache from './AssetCache.js';
 import {needsConverting, convertImageBuffer, getFolderForMimeType, normalizePathSegment} from './utils.js';
 
-import type {Listr, ListrTask, ListrTaskWrapper} from 'listr2';
 import type {
     FileCache,
     AssetScraperOptions,
@@ -26,7 +26,8 @@ import type {
     DownloadResult,
     FailedDownload,
     AssetCacheEntry,
-    AssetEntityContext
+    AssetEntityContext,
+    AssetListrTask
 } from './types.js';
 
 const DEFAULT_BLOCKED_DOMAINS: (string | RegExp)[] = [
@@ -57,7 +58,7 @@ const GHOST_URL = '__GHOST_URL__';
 const GHOST_FILE_REGEX =
     /__GHOST_URL__\/content\/(?:images|media|files)\/(?:[^"')<\\\s&,]|&(?!quot;)|,(?!\s|https?:|__GHOST_URL__|$))+/gim;
 
-// The smart renderer summarises longer lists, with its own numbering
+// Longer lists would fill the screen, so only their active items are shown
 const MAX_LISTED_ITEMS = 30;
 
 /** A value that can hold assets: content to search for URLs, or a single asset URL. */
@@ -1048,15 +1049,15 @@ export default class AssetScraper {
 
     /**
      * Process every post, tag and author in a MigrateContext, with a task for each one and the assets it is currently
-     * downloading listed beneath it. Return the result from a Listr task:
+     * downloading listed beneath it. Return the result from an mg-queue task:
      *
-     *     task: (ctx, task) => scraper.processContext(ctx.migrateContext, task)
+     *     task: async () => scraper.processContext(context)
      *
-     * Up to `concurrency` assets download at once. A post's assets go first, and later posts use any spare downloads. If an asset can't be stored, or a
-     * post can't be saved, no new work starts and the error is only thrown once active work has finished, so callers
-     * can safely close their resources.
+     * Up to `concurrency` assets download at once. A post's assets go first, and later posts use any spare downloads. If
+     * an asset can't be stored, or a post can't be saved, no new work starts and the task fails once active work has
+     * finished. Use the queue's `exitOnError` to stop the rest of the queue too.
      */
-    processContext(context: AssetEntityContext, task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+    processContext(context: AssetEntityContext): Subtasks {
         const {countPosts, countUsedTags, countUsedAuthors} = context.db.stmts;
         const types = [
             {label: 'Post', stream: 'streamPosts', total: countPosts.get()!.count},
@@ -1065,7 +1066,8 @@ export default class AssetScraper {
         ] as const;
 
         const getFields = this.#getFields.bind(this);
-        const groups = types.map(({label, stream, total}) => ({
+        // Saving a post also saves its tags and authors, which is safe as each group finishes before the next
+        const groups = types.map(({label, stream, total}): AssetGroup => ({
             label,
             total,
             // Entities are read as tasks reach them, so memory doesn't grow with the size of the content
@@ -1079,9 +1081,7 @@ export default class AssetScraper {
                 }
             }
         }));
-
-        // Saving a post also saves its tags and authors, which is safe as each group finishes before the next
-        return this.#processGroups(groups, task);
+        return this.#processGroups(groups);
     }
 
     /**
@@ -1090,7 +1090,7 @@ export default class AssetScraper {
      * settings have one task for the site and one for the theme. For a file, call `writeUpdatedJson` afterwards to save
      * the result.
      */
-    processJson(task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+    processJson(): Subtasks {
         if (this.#jsonFilePath && !this.#originalExport) {
             throw new errors.ValidationError({
                 message: 'The Ghost export file has not been read yet. Call init() before processing it'
@@ -1129,22 +1129,19 @@ export default class AssetScraper {
             items: () => (fields.length > 0 ? [{name, fields, save: () => {}}] : [])
         });
 
-        return this.#processGroups(
-            [
-                createGroup('Post', posts),
-                createGroup('Post meta', toItems(unmatchedMeta)),
-                createGroup('Tag', toItems(ctx.tags ?? data?.tags)),
-                createGroup('Author', toItems(ctx.users ?? data?.users)),
-                createGroup('Newsletter', toItems(ctx.newsletters ?? data?.newsletters)),
-                createGroup('Snippet', toItems(ctx.snippets ?? data?.snippets)),
-                createSettingsGroup('Site settings', this.#getSettingsFields(ctx.settings ?? data?.settings)),
-                createSettingsGroup(
-                    'Theme settings',
-                    this.#getThemeSettingsFields(ctx.custom_theme_settings ?? data?.custom_theme_settings)
-                )
-            ],
-            task
-        );
+        return this.#processGroups([
+            createGroup('Post', posts),
+            createGroup('Post meta', toItems(unmatchedMeta)),
+            createGroup('Tag', toItems(ctx.tags ?? data?.tags)),
+            createGroup('Author', toItems(ctx.users ?? data?.users)),
+            createGroup('Newsletter', toItems(ctx.newsletters ?? data?.newsletters)),
+            createGroup('Snippet', toItems(ctx.snippets ?? data?.snippets)),
+            createSettingsGroup('Site settings', this.#getSettingsFields(ctx.settings ?? data?.settings)),
+            createSettingsGroup(
+                'Theme settings',
+                this.#getThemeSettingsFields(ctx.custom_theme_settings ?? data?.custom_theme_settings)
+            )
+        ]);
     }
 
     #getSettingsFields(settings: SettingsItem[] = []): AssetField[] {
@@ -1200,60 +1197,30 @@ export default class AssetScraper {
             }));
     }
 
-    /** Process each group in turn, with a task for each item. */
-    #processGroups(groups: AssetGroup[], task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
-        const total = groups.reduce((sum, group) => sum + group.total, 0);
-
-        let openItems = 0;
-        let order = 0;
-        let onAllClosed = () => {};
-        const closeItem = () => {
-            openItems -= 1;
-            if (openItems === 0) {
-                onAllClosed();
-            }
-        };
-        const items = (async function* () {
-            for (const {label, total: groupTotal, items: getItems} of groups) {
-                let index = 0;
-                for await (const item of getItems()) {
-                    openItems += 1;
-                    index += 1;
-                    order += 1;
-                    yield {item, order, title: label ? `${index}/${groupTotal}: ${label}: ${item.name}` : item.name};
-                }
-                if (openItems > 0) {
-                    await new Promise<void>(resolve => {
-                        onAllClosed = resolve;
-                    });
-                }
-            }
-        })();
-
-        // After an error, wait for active work before passing it on
-        const active = new Set<Promise<void>>();
+    /** Process each group in turn, with a task for each item and its assets. */
+    #processGroups(groups: AssetGroup[]): Subtasks {
         let stopped = false;
-        const stop = async (error: unknown): Promise<never> => {
+        const stop = (error: unknown): never => {
             stopped = true;
-            await Promise.allSettled(active);
             throw error;
-        };
-        const track = async (work: Promise<void>): Promise<void> => {
-            active.add(work);
-            try {
-                await work.catch(stop);
-            } finally {
-                active.delete(work);
-            }
         };
 
         let freeDownloads = this.#concurrency;
         const waiting: {itemOrder: number; start: () => void}[] = [];
         const downloads = new Map<string, Promise<void>>();
 
-        /** Pass a finished download's slot to the earliest item waiting for one. */
-        const releaseDownload = async (): Promise<void> => {
-            // Let the item that just finished a download ask for its next one first
+        /** Wait for a download slot. Earlier items go first, and later ones only use slots they leave free. */
+        const takeSlot = async (itemOrder: number): Promise<void> => {
+            if (freeDownloads > 0) {
+                freeDownloads -= 1;
+                return;
+            }
+            await new Promise<void>(start => {
+                waiting.push({itemOrder, start});
+            });
+        };
+        const releaseSlot = async (): Promise<void> => {
+            // Let the item that was last given a slot ask for its next one first
             await setImmediate();
             if (waiting.length === 0) {
                 freeDownloads += 1;
@@ -1264,150 +1231,143 @@ export default class AssetScraper {
             next.start();
         };
 
-        /**
-         * Download a URL once a slot is free. Earlier items go first, and later ones only use slots they leave free.
-         * Items sharing an asset wait for the same download.
-         */
         const download = (url: string, itemOrder: number, onStart: () => void): Promise<void> => {
             const existing = downloads.get(url);
             if (existing) {
+                onStart();
                 return existing;
             }
-
             const work = (async () => {
-                if (freeDownloads > 0) {
-                    freeDownloads -= 1;
-                } else {
-                    await new Promise<void>(start => {
-                        waiting.push({itemOrder, start});
-                    });
-                }
+                await takeSlot(itemOrder);
                 try {
+                    onStart();
                     if (!stopped) {
-                        onStart();
                         await this.downloadExtractSave(url, '');
                     }
                 } finally {
                     downloads.delete(url);
-                    releaseDownload();
+                    releaseSlot();
                 }
             })();
+            // The queue handles the error when it runs the task, which can be after the download fails
+            work.catch(() => {});
             downloads.set(url, work);
             return work;
         };
 
+        const createDownloadTask = (url: string, title: string, itemOrder: number): Task => {
+            let work: Promise<void>;
+            return {
+                title,
+                // The queue shows a task as running once this resolves, so wait here until it has a download slot
+                skip: async () => {
+                    await new Promise<void>(onStart => {
+                        work = download(url, itemOrder, onStart);
+                    });
+                    return false;
+                },
+                task: () => work.catch(stop)
+            };
+        };
+
         // Items are updated one at a time, as those sharing an embedded image would write to the same file
         let lastUpdate: Promise<void> = Promise.resolve();
-        const update = ({fields, save}: AssetItem): Promise<void> => {
+        const update = ({fields, save}: AssetItem): Promise<boolean> => {
             const work = lastUpdate.then(async () => {
-                if (!stopped) {
-                    await this.#processFields(fields);
-                    if (!this.#findOnlyMode) {
-                        save();
-                    }
+                if (stopped) {
+                    return false;
                 }
+                await this.#processFields(fields);
+                if (!this.#findOnlyMode) {
+                    save();
+                }
+                return true;
             });
-            lastUpdate = work.catch(() => {});
+            lastUpdate = work.then(
+                () => {},
+                () => {}
+            );
             return work;
         };
 
-        // List every item on small sites, but only the active ones on larger sites
-        const activeTasks = new Set<ListrTaskWrapper<any, any, any>['task']>();
-        const showItems = () => {
-            if (total > MAX_LISTED_ITEMS) {
-                task.task.subtasks = [...activeTasks];
-            }
-        };
-
-        const processNext = async (itemTask: ListrTaskWrapper<any, any, any>): Promise<Listr<any, any, any> | void> => {
-            // Most items need no downloads, so let the progress display update between them
-            itemTask.title = 'Waiting for active tasks to finish';
-            showItems();
-            await setImmediate();
-            const next = stopped ? undefined : (await items.next()).value;
-            if (!next) {
-                itemTask.skip();
-                return;
-            }
-
-            // Listr keeps every task until the run ends, so content is released once the item is saved
-            let item: AssetItem | null = next.item;
-            const {order: itemOrder, title} = next;
-            itemTask.title = title;
-            activeTasks.add(itemTask.task);
-            showItems();
-
-            const urls = this.#findOnlyMode ? [] : await this.#findAssetUrls(item.fields);
-            const queue = urls
-                .filter(url => {
-                    const cached = this.#assetCache.findBySrc(url);
-                    return !cached?.localPath && !cached?.skip;
-                })
-                .map((url, index, {length}) => ({url, title: `${index + 1}/${length}: ${url}`}));
-
-            const finish = async () => {
+        const createItemTask = (item: AssetItem, title: string, itemOrder: number, onClose: () => void): Task => ({
+            title,
+            task: async ctx => {
                 try {
-                    await track(update(item!));
-                    const failed = urls.filter(url => this.#assetCache.findBySrc(url)?.skip).length;
-                    if (failed) {
-                        itemTask.title = `${title} (${failed} failed)`;
-                    }
-                    if (!stopped) {
-                        itemTask.task.subtasks = [];
-                        activeTasks.delete(itemTask.task);
-                        showItems();
-                    }
-                } finally {
-                    item = null;
-                    urls.length = 0;
-                    closeItem();
-                }
-            };
-
-            let lines = Math.min(this.#concurrency, queue.length);
-            if (lines === 0) {
-                await finish();
-                return;
-            }
-
-            // Each subtask is a line showing one download after another. Only list the ones that are downloading.
-            const showLine = (line: ListrTaskWrapper<any, any, any>, assetTitle: string) => {
-                line.title = assetTitle;
-                itemTask.task.subtasks = list.tasks.filter(({title: lineTitle}) => lineTitle);
-            };
-            const list: Listr<any, any, any> = itemTask.newListr(
-                Array.from({length: lines}, () => ({
-                    task: async (_ctx: unknown, line: ListrTaskWrapper<any, any, any>) => {
-                        showLine(line, '');
-                        try {
-                            for (let asset = queue.shift(); asset && !stopped; asset = queue.shift()) {
-                                const assetTitle = asset.title;
-                                await track(
-                                    download(asset.url, itemOrder, () => {
-                                        showLine(line, assetTitle);
-                                    })
-                                );
-                                showLine(line, '');
-                            }
-                        } finally {
-                            lines -= 1;
-                            if (lines === 0) {
-                                await finish();
+                    const urls = this.#findOnlyMode ? [] : await this.#findAssetUrls(item.fields);
+                    const tasks = urls
+                        .filter(url => {
+                            const cached = this.#assetCache.findBySrc(url);
+                            return !cached?.localPath && !cached?.skip;
+                        })
+                        .map((url, index, {length}) =>
+                            createDownloadTask(url, `${index + 1}/${length}: ${url}`, itemOrder)
+                        );
+                    return new Subtasks(tasks, {
+                        // Downloads have their own limit, shared by every item
+                        concurrency: Math.max(1, tasks.length),
+                        after: async () => {
+                            try {
+                                const updated = await update(item).catch(stop);
+                                const failed = urls.filter(url => this.#assetCache.findBySrc(url)?.skip).length;
+                                if (failed) {
+                                    ctx.update({title: `${title} (${failed} failed)`});
+                                }
+                                if (!updated) {
+                                    // Another item failed first, so don't show this one as done
+                                    ctx.skip();
+                                }
+                            } finally {
+                                onClose();
                             }
                         }
+                    });
+                } catch (error) {
+                    onClose();
+                    return stop(error);
+                }
+            }
+        });
+
+        const items = async function* (): AsyncGenerator<Task> {
+            const open = new Set<Promise<void>>();
+            let itemOrder = 0;
+            for (const {label, total, items: getItems} of groups) {
+                let index = 0;
+                for await (const item of getItems()) {
+                    // Let the previous item claim its download slots first, and the progress display update
+                    await setImmediate();
+                    if (stopped) {
+                        return;
                     }
-                })),
-                {concurrent: true, exitOnError: true}
-            );
-            return list;
+                    index += 1;
+                    itemOrder += 1;
+                    let onClose = () => {};
+                    const closed = new Promise<void>(resolve => {
+                        onClose = resolve;
+                    });
+                    open.add(closed);
+                    closed.then(() => open.delete(closed));
+                    const title = label ? `${index}/${total}: ${label}: ${item.name}` : item.name;
+                    yield createItemTask(item, title, itemOrder, onClose);
+                }
+                await Promise.all(open);
+            }
         };
 
-        return task.newListr(
-            Array.from({length: total}, () => ({
-                task: (_ctx: unknown, itemTask: ListrTaskWrapper<any, any, any>) => processNext(itemTask).catch(stop)
-            })),
-            {concurrent: this.#concurrency, exitOnError: true}
-        );
+        const guardedItems = async function* (): AsyncGenerator<Task> {
+            try {
+                yield* items();
+            } catch (error) {
+                stop(error);
+            }
+        };
+
+        return new Subtasks(guardedItems(), {
+            concurrency: this.#concurrency,
+            // List every item on small sites, but only the active ones on larger sites
+            keepOnScreen: groups.reduce((sum, {total}) => sum + total, 0) <= MAX_LISTED_ITEMS
+        });
     }
 
     async doSettingsObject(settings: SettingsItem[]): Promise<void> {
@@ -1475,12 +1435,39 @@ export default class AssetScraper {
         return filePath;
     }
 
-    /** @deprecated Use `processJson`, which this returns a single task for. */
-    getTasks(): ListrTask[] {
+    /**
+     * @deprecated Use `processJson` with mg-queue. This does the same from a single Listr task, with what is being
+     * processed as its output.
+     */
+    getTasks(): AssetListrTask[] {
         return [
             {
                 title: 'Assets',
-                task: (_ctx: unknown, task: ListrTaskWrapper<any, any, any>) => this.processJson(task)
+                task: async (_ctx, listrTask) => {
+                    const queue = new Queue({
+                        concurrency: 1,
+                        exitOnError: true,
+                        renderer: {
+                            onTaskStart({title, parentTitle, depth}) {
+                                if (depth > 0) {
+                                    listrTask.output = depth > 1 ? `${parentTitle}: ${title}` : title;
+                                }
+                            },
+                            onTaskComplete() {},
+                            onTaskError() {},
+                            onTaskSkip() {},
+                            onQueueEnd() {}
+                        }
+                    });
+                    const {errors: taskErrors} = await queue.run([
+                        {title: 'Assets', task: async () => this.processJson()}
+                    ]);
+                    if (taskErrors.length > 0) {
+                        throw taskErrors[0].error;
+                    }
+                    const failed = this.failedDownloads.length;
+                    listrTask.output = failed > 0 ? `${failed} failed` : null;
+                }
             }
         ];
     }
