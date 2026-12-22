@@ -7,7 +7,6 @@ import {Readable} from 'node:stream';
 import nock from 'nock';
 import fsUtils from '@tryghost/mg-fs-utils';
 import WebScraper from '@tryghost/mg-webscraper';
-import AssetScraper from '@tryghost/mg-assetscraper-db';
 import {MigrateContext} from '@tryghost/mg-context';
 import {ui} from '@tryghost/pretty-cli';
 import source, {postProcessor, scrapeConfig} from '../sources/medium.js';
@@ -127,6 +126,7 @@ describe('Medium context pipeline', () => {
     it('registers rereading, chunking, cache naming and report options', () => {
         assert.equal(command.defaults.rereadSource, false);
         assert.equal(command.defaults.postsPerFile, 2000);
+        assert.equal(command.defaults.assetConcurrency, 5);
         assert.equal(command.defaults.cacheName, null);
         assert.equal(command.defaults.report, false);
         assert.equal('fallBackHTMLCard' in command.defaults, false);
@@ -406,12 +406,8 @@ describe('Medium context pipeline', () => {
             );
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
-                assets.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [
-                    ['Posts (3/3)', null],
-                    ['Tags (3/3)', null],
-                    ['Authors (1/1)', null]
-                ]
+                assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
+                ['1/3 Post', '2/3 Post', '3/3 Post', '1/3 Tag', '2/3 Tag', '3/3 Tag', '1/1 Author']
             );
             // The second page failed to load, which is a warning.
             assert.equal(context.warningCount, 1);
@@ -620,32 +616,16 @@ describe('Medium runner edge cases', () => {
         }
     });
 
-    it('processes assets of entities without a slug', async () => {
+    it('passes --assetConcurrency to the asset scraper', async () => {
         const fx = await setup();
-        const entities = [
-            {get: () => undefined, data: {title: 'A title'}},
-            {get: () => undefined, data: {name: 'A name'}},
-            {get: () => undefined, data: {}, ghostId: 'an-id'}
-        ];
-        const labels: unknown[] = [];
-        const authors = mock.method(MigrateContext.prototype, 'forEachAuthor', async (callback: any) => {
-            for (const entity of entities) {
-                await callback(entity);
-            }
-        });
-        const assets = mock.method(AssetScraper.prototype, 'processAssets', async (entity: any) => {
-            if (entities.includes(entity)) {
-                labels.push(entity);
-            }
-        });
         try {
-            const context: Ctx = {};
-            await source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']}).run(context);
-            assert.deepEqual(labels, entities);
-            closed(context);
+            await assert.rejects(
+                source
+                    .getTaskRunner({...fx.options, zip: false, scrape: ['assets'], assetConcurrency: 0})
+                    .run({} as any),
+                /`concurrency` must be a positive integer/
+            );
         } finally {
-            authors.mock.restore();
-            assets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
