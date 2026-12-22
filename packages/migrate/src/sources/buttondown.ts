@@ -2,7 +2,7 @@ import {createReadStream} from 'node:fs';
 import {stat, rename, rm, mkdir, mkdtemp, opendir} from 'node:fs/promises';
 import {join, resolve, basename, dirname} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {MigrateContext, type AuthorContext, type PostContext, type TagContext} from '@tryghost/mg-context';
+import {MigrateContext, type PostContext} from '@tryghost/mg-context';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
@@ -56,6 +56,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         domains: ['https://assets.buttondown.email', 'https://buttondown-attachments.s3.amazonaws.com'],
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure => ctx.migrateContext.recordDiagnostic('operation:warning', failure)
                     });
                     await ctx.assetScraper.init();
@@ -93,32 +94,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: RunContext) => !ctx.allowScrape.assets,
-            task: (ctx: RunContext, task) =>
-                task.newListr(
-                    [
-                        ['Posts', 'forEachPost', 'countPosts'],
-                        ['Tags', 'forEachTag', 'countUsedTags'],
-                        ['Authors', 'forEachAuthor', 'countUsedAuthors']
-                    ].map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx, subtask) => {
-                            let processed = 0;
-                            const total = ctx.migrateContext.db.stmts[count].get().count;
-                            subtask.title = `${title} (${processed}/${total})`;
-                            await ctx.migrateContext[iterate](
-                                async (entity: PostContext | TagContext | AuthorContext) => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                },
-                                {batchSize: 25}
-                            );
-                            subtask.output = null;
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: RunContext, task) => ctx.assetScraper.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

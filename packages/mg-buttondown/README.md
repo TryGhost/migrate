@@ -44,6 +44,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `web`: Accepted for compatibility; Buttondown migrations do not scrape web pages
         - `assets`: Only download assets (images, media, files)
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--rereadSource`**
     - Read the export zip again, replacing the stored source while preserving downloaded assets
     - bool - default: `false`
