@@ -59,6 +59,9 @@ It's possible to pass more options, in order to achieve a better migration file 
     - Choices: `all`, `web`, `assets`, `none`
         - `all`, `assets`: Download assets (images, media, files)
         - `web`, `none`: Skip downloading assets; this source does not scrape web pages
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--subscribeLink`**
     - Provide a path that existing `/subscribe` anchors will link to e.g. `/join-us` or `#/portal/signup` (`#` characters need to be escaped with a `\`)
     - string - default: `#/portal/signup`
