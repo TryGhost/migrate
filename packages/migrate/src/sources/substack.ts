@@ -4,7 +4,7 @@ import {stat, rename, rm, mkdir, mkdtemp, opendir} from 'node:fs/promises';
 import {join, resolve, basename, dirname} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {MigrateContext} from '@tryghost/mg-context';
-import type {AuthorContext, PostContext, TagContext} from '@tryghost/mg-context';
+import type {PostContext} from '@tryghost/mg-context';
 import MgWebScraper from '@tryghost/mg-webscraper';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
@@ -24,6 +24,7 @@ interface SourceOptions extends SubstackOptions {
     cache: boolean;
     report: boolean;
     postsPerFile: number;
+    assetConcurrency?: number;
     rereadSource?: boolean;
     cacheName?: string;
     tmpPath?: string;
@@ -311,6 +312,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         ],
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure => ctx.migrateContext.recordDiagnostic('operation:warning', {...failure})
                     });
                     await ctx.assetScraper.init();
@@ -429,34 +431,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: SubstackContext) => !ctx.allowScrape.assets,
-            task: (ctx: SubstackContext, task) =>
-                task.newListr(
-                    (
-                        [
-                            ['Posts', 'forEachPost', 'countPosts'],
-                            ['Tags', 'forEachTag', 'countUsedTags'],
-                            ['Authors', 'forEachAuthor', 'countUsedAuthors']
-                        ] as const
-                    ).map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx, subtask) => {
-                            let processed = 0;
-                            const total = (ctx.migrateContext.db.stmts[count].get() as {count: number}).count;
-                            subtask.title = `${title} (${processed}/${total})`;
-                            await ctx.migrateContext[iterate](
-                                async (entity: PostContext | TagContext | AuthorContext) => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper!.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                },
-                                {batchSize: 25}
-                            );
-                            subtask.output = null;
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: SubstackContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',
