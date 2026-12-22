@@ -37,7 +37,7 @@
     }
   },
   "devDependencies": {
-    "@tryghost/listr-smart-renderer": "workspace:*",
+    "@tryghost/mg-queue": "workspace:*",
     "@tryghost/mg-json": "workspace:*",
     "@types/node": "catalog:",
     "c8": "catalog:",

@@ -936,12 +936,12 @@ importers:
         specifier: 'catalog:'
         version: 5.0.0
     devDependencies:
-      '@tryghost/listr-smart-renderer':
-        specifier: workspace:*
-        version: link:../listr-smart-renderer
       '@tryghost/mg-json':
         specifier: workspace:*
         version: link:../mg-json
+      '@tryghost/mg-queue':
+        specifier: workspace:*
+        version: link:../mg-queue
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
