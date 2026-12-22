@@ -1503,6 +1503,9 @@ importers:
       '@tryghost/mg-medium-members':
         specifier: workspace:*
         version: link:../mg-medium-members
+      '@tryghost/mg-queue':
+        specifier: workspace:*
+        version: link:../mg-queue
       '@tryghost/mg-squarespace-xml':
         specifier: workspace:*
         version: link:../mg-squarespace-xml
