@@ -8,7 +8,7 @@ npx tsx examples/<filename>.ts
 
 ## verbose-renderer.ts
 
-Runs concurrent tasks with the verbose renderer, which logs every start, complete, and error event.
+Runs concurrent tasks with the verbose renderer, which logs every start, message, complete, and error event.
 
 ```bash
 npx tsx examples/verbose-renderer.ts
@@ -16,10 +16,26 @@ npx tsx examples/verbose-renderer.ts
 
 ## dynamic-renderer.ts
 
-Runs 20,000 tasks through the dynamic renderer with `keepOnScreen`, showing a live-updating spinner with subtask support.
+A migration with 20,000 posts, using the dynamic renderer with `keepOnScreen`. Steps stay on screen with their results, while posts and their images are only shown when active. Posts come from a generator, so memory doesn't grow with how many there are.
 
 ```bash
 npx tsx examples/dynamic-renderer.ts
+```
+
+## keep-on-screen.ts
+
+A small migration with `keepOnScreen`, where every step is listed from the start. Shows nested subtasks, finished posts staying on screen with `Subtasks`' own `keepOnScreen`, changing titles and messages with `ctx.update()`, and other output being moved above the list.
+
+```bash
+npx tsx examples/keep-on-screen.ts
+```
+
+## exit-on-error.ts
+
+Stops at the first error with `exitOnError`. Uses `errorDetails: false` to show only the error's message in the list, then prints the full error once at the end.
+
+```bash
+npx tsx examples/exit-on-error.ts
 ```
 
 ## silent-mode.ts
@@ -48,7 +64,7 @@ npx tsx examples/timeout.ts
 
 ## subtasks.ts
 
-Returns `Subtasks` from parent tasks to run child tasks in parallel or sequentially.
+Returns `Subtasks` from parent tasks to run child tasks in parallel or sequentially. Also creates them from a generator, and runs a final step with `after`.
 
 ```bash
 npx tsx examples/subtasks.ts

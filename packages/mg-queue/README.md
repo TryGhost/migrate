@@ -45,7 +45,7 @@ if (stats.errors.length > 0) {
 
 ### Verbose Renderer
 
-Logs every task start, complete, skip, and error as they happen:
+Logs every task start, message, complete, skip, and error as they happen:
 
 ```typescript
 import {Queue, Task} from '@tryghost/mg-queue';
@@ -65,10 +65,10 @@ await queue.run(tasks);
 
 Output:
 ```
-→ Starting: Download file
-→ Starting: Process data
-✓ Completed: Download file
-✓ Completed: Process data
+[STARTING] Download file
+[STARTING] Process data
+[COMPLETED] Download file
+[COMPLETED] Process data
 
 Completed: 2 | Failed: 0
 ```
@@ -97,31 +97,6 @@ const queue = new Queue({
 await queue.run(generateTasks());
 ```
 
-Keep completed tasks visible while new tasks continue:
-
-```typescript
-const queue = new Queue({
-    concurrency: 5,
-    renderer: new DynamicRenderer({keepOnScreen: true})
-});
-```
-
-`keepOnScreen` is applied only when the source passed to `queue.run(...)` is a plain array.
-In this mode, only depth-0 tasks persist on screen; subtasks are shown while active and collapse after completion.
-
-Example live output:
-```
-✓ Uppercasing titles
-⠹ Adding content
-  ⠹ Processing Post 1
-  ⠹ Processing Post 2
-- Saving files
-✓ 42
-```
-
-When the queue source is an array, upcoming root tasks are shown as `- Task` until they start.
-When the source is a generator/async generator, upcoming tasks are not pre-rendered.
-
 Output (updates in place):
 ```
 ⠋ Task 42
@@ -140,6 +115,56 @@ Final output:
 ✗ Task 50
   Error: Connection timeout
 ```
+
+### Keeping Tasks on Screen
+
+By default, the dynamic renderer only shows active tasks. Use `keepOnScreen` to list every step from the start, and leave each one on screen once it finishes:
+
+```typescript
+import {Queue, DynamicRenderer} from '@tryghost/mg-queue';
+
+const queue = new Queue({
+    concurrency: 1,
+    renderer: new DynamicRenderer({keepOnScreen: true})
+});
+
+await queue.run(tasks);
+```
+
+```
+✓ Read export
+  → 4 posts found
+⠹ Download images
+  ✓ 1/4: Coffee
+  ⠹ 2/4: Tea
+    ⠹ leaves.jpg
+- Write import file
+```
+
+- `tasks` must be an array. Tasks from a generator can't be listed before they are reached, so `keepOnScreen` has no effect on them.
+- Subtasks still disappear once they finish. To keep a short list of them, as with the posts above, also set [`keepOnScreen` on their `Subtasks`](#subtasks-1).
+- The running count (`✓ 41 | ⊘ 2 | ✗ 1`) isn't shown, as the list already shows what has finished.
+
+Anything else written to the terminal while the queue runs, such as a warning, is moved above the live output.
+
+### Titles and Messages
+
+Use `ctx.update()` to show a message with a task, or change its title, while it runs:
+
+```typescript
+const tasks: Task[] = [
+    {
+        title: 'Read export',
+        task: async (ctx) => {
+            ctx.update({output: 'Reading export.xml'});
+            const posts = await readExport();
+            ctx.update({title: 'Read export.xml', output: `${posts.length} posts found`});
+        }
+    }
+];
+```
+
+The last message stays with the task for as long as it is on screen. Use `ctx.update({output: null})` to remove it.
 
 ## SQLite Reader
 
@@ -255,6 +280,41 @@ const tasks: Task[] = [
 ];
 ```
 
+## Errors
+
+`queue.run()` never throws when a task fails. Errors are returned in `stats.errors`, and by default every other task still runs.
+
+### Stopping at the First Error
+
+Set `exitOnError` when later tasks depend on earlier ones, as the steps of a migration do:
+
+```typescript
+const queue = new Queue({
+    concurrency: 1,
+    exitOnError: true,
+    renderer: new DynamicRenderer({keepOnScreen: true, errorDetails: false})
+});
+
+const {errors} = await queue.run(tasks);
+
+if (errors.length > 0) {
+    throw errors[0].error;
+}
+```
+
+No more tasks or subtasks are started after an error. Those already running are left to finish, so `errors` can have more than one. Tasks that never started aren't counted in the stats.
+
+### Printing Errors Yourself
+
+The verbose and dynamic renderers print a stack trace for every error. If your code prints or throws them too, as above, pass `errorDetails: false` to leave the stack traces out. The verbose renderer then only logs each error's message. The dynamic renderer prints nothing extra, but with `keepOnScreen` it leaves failed tasks on screen with their messages:
+
+```
+! Download posts
+  ! Post 3
+    → No space left on device
+- Write import file
+```
+
 ## Task Timeout
 
 Configure a timeout for all tasks in the queue. Tasks that exceed the timeout will fail with a `TimeoutError`:
@@ -273,15 +333,11 @@ const queue = new Queue({
     renderer: 'verbose'
 });
 
-try {
-    await queue.run(tasks);
-} catch (err) {
-    if (err instanceof AggregateError) {
-        for (const taskErr of err.errors) {
-            if (taskErr.cause instanceof TimeoutError) {
-                console.log(`${taskErr.task} timed out after ${taskErr.cause.timeout}ms`);
-            }
-        }
+const stats = await queue.run(tasks);
+
+for (const {title, error} of stats.errors) {
+    if (error instanceof TimeoutError) {
+        console.log(`${title} timed out after ${error.timeout}ms`);
     }
 }
 ```
@@ -400,7 +456,60 @@ Output with VerboseRenderer:
 [COMPLETED] Process files (sequential)
 ```
 
-Subtasks can be nested to any depth. If any subtask fails, the parent task is marked as failed, but other subtasks continue processing.
+Subtasks can be nested to any depth. If any subtask fails, the parent task is marked as failed, but other subtasks continue processing unless the queue has [`exitOnError`](#stopping-at-the-first-error).
+
+### Large Numbers of Subtasks
+
+Pass a generator instead of an array to create subtasks as they are reached, so memory doesn't grow with how many there are:
+
+```typescript
+async function* generatePosts(): AsyncGenerator<Task> {
+    for await (const post of context.streamPosts()) {
+        yield {
+            title: post.get('title'),
+            task: async () => { await processPost(post); }
+        };
+    }
+}
+
+const tasks: Task[] = [
+    {
+        title: 'Process posts',
+        task: async () => new Subtasks(generatePosts(), {concurrency: 5})
+    }
+];
+```
+
+### Finishing Up After Subtasks
+
+Use `after` for work that needs every subtask to be done, such as saving a post once its images have downloaded:
+
+```typescript
+{
+    title: post.title,
+    task: async (ctx) => {
+        let missing = 0;
+
+        return new Subtasks(post.images.map(url => ({
+            title: url,
+            task: async () => {
+                if (!await download(url)) {
+                    missing += 1;
+                }
+            }
+        })), {
+            after: async () => {
+                await save(post);
+                if (missing > 0) {
+                    ctx.update({title: `${post.title} (${missing} missing)`});
+                }
+            }
+        });
+    }
+}
+```
+
+The parent task completes once `after` does, and fails if it throws. `after` also runs when subtasks have failed, or when there were none.
 
 ## API
 
@@ -416,6 +525,7 @@ new Queue(options: QueueOptions)
 | `renderer` | `BuiltInRenderer \| Renderer` | No | `'silent'` | A built-in renderer name (`'silent'`, `'verbose'`, `'dynamic'`) or a custom `Renderer` instance |
 | `timeout` | `number` | No | No timeout | Timeout in milliseconds for each task. Tasks exceeding this fail with `TimeoutError` |
 | `yieldEvery` | `number` | No | `250` | Yield to the event loop every N settled tasks. Useful for smooth rendering with synchronous work |
+| `exitOnError` | `boolean` | No | `false` | Start no more tasks or subtasks after one fails. Those already running are left to finish |
 
 Methods:
 - `run(tasks): Promise<QueueStats>` - Execute tasks and return stats (never throws on task errors)
@@ -434,19 +544,23 @@ interface Task {
 |---|---|---|---|
 | `title` | `string` | Yes | Display name for the task, shown in renderer output and error reports |
 | `skip` | `boolean \| () => boolean \| Promise<boolean>` | No | Skip this task. `true` always skips; a function is evaluated before the task runs |
-| `task` | `(ctx: TaskContext) => Promise<void \| Subtasks>` | Yes | The async function to execute. Receives a `TaskContext` for skipping and abort signalling. Return a `Subtasks` instance to spawn child tasks |
+| `task` | `(ctx: TaskContext) => Promise<void \| Subtasks>` | Yes | The async function to execute. Receives a `TaskContext` for skipping, showing messages and abort signalling. Return a `Subtasks` instance to spawn child tasks |
 
 ### Subtasks
 
 Wrapper for returning subtasks with execution options:
 
 ```typescript
-new Subtasks(tasks: Task[], options?: SubtasksOptions)
+new Subtasks(tasks: TaskSource, options?: SubtasksOptions)
+
+type TaskSource = Task[] | Iterable<Task> | AsyncIterable<Task>;
 
 interface SubtasksOptions {
     sequential?: boolean;   // Run subtasks one at a time (shorthand for concurrency: 1)
     concurrency?: number;   // Max concurrent subtasks (default: inherits from queue)
     timeout?: number;       // Timeout per subtask in ms (default: inherits from queue)
+    after?: () => Promise<void>; // Runs once every started subtask has settled, even if some failed
+    keepOnScreen?: boolean; // Leave finished subtasks on screen (with DynamicRenderer's keepOnScreen)
 }
 ```
 
@@ -455,6 +569,7 @@ interface SubtasksOptions {
 ```typescript
 interface TaskContext {
     skip(): void;       // Call to skip the current task
+    update(changes: {title?: string; output?: string | null}): void; // Change the title or message shown
     signal: AbortSignal; // Aborted when task times out
 }
 ```
@@ -466,7 +581,51 @@ Passed to renderer callbacks:
 ```typescript
 interface TaskInfo {
     title: string;
-    depth: number;  // 0 = root, 1 = subtask, 2 = nested subtask, etc.
+    depth: number;          // 0 = root, 1 = subtask, 2 = nested subtask, etc.
+    taskId?: number;        // Unique within the queue
+    parentTitle?: string;
+    parentId?: number;      // The parent's taskId, as titles may not be unique
+    output?: string | null; // The message set with ctx.update()
+    keepOnScreen?: boolean; // Set when its Subtasks has keepOnScreen
+}
+```
+
+### DynamicRenderer
+
+```typescript
+new DynamicRenderer(options?: DynamicRendererOptions)
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `keepOnScreen` | `boolean` | `false` | List every root task from the start, and leave them on screen once they finish. Needs an array of tasks |
+| `errorDetails` | `boolean` | `true` | Print stack traces at the end. When `false`, `keepOnScreen` leaves failed tasks on screen with their messages instead |
+| `output` | `LiveOutput` | `log-update` on `process.stdout` | Where live output is written. Useful for tests |
+| `streams` | `SharedStream[]` | `process.stdout` and `process.stderr` | Streams to watch for other output, which is moved above the live output. Defaults to none with a custom `output` |
+
+### VerboseRenderer
+
+```typescript
+new VerboseRenderer(options?: VerboseRendererOptions)
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `errorDetails` | `boolean` | `true` | Print stack traces, and list every error again at the end. When `false`, only log each error's message |
+
+### Custom Renderers
+
+Pass any object with these methods as the queue's `renderer`:
+
+```typescript
+interface Renderer {
+    onTaskPending?(info: TaskInfo): void; // A task in an array is waiting to start
+    onTaskStart(info: TaskInfo): void;
+    onTaskUpdate?(info: TaskInfo): void;  // ctx.update() was called
+    onTaskComplete(info: TaskInfo): void;
+    onTaskError(info: TaskInfo, error: Error): void;
+    onTaskSkip(info: TaskInfo): void;
+    onQueueEnd(stats: QueueStats): void;
 }
 ```
 
@@ -506,12 +665,14 @@ Methods:
 
 The [examples/](examples/) directory contains runnable scripts, each demonstrating a single feature:
 
-- **verbose-renderer.ts** — Concurrent tasks with the verbose renderer
-- **dynamic-renderer.ts** — 20k tasks with the live-updating dynamic renderer
+- **verbose-renderer.ts** — Concurrent tasks and messages with the verbose renderer
+- **dynamic-renderer.ts** — A migration with 20k posts and nested image downloads, using the live-updating dynamic renderer
+- **keep-on-screen.ts** — A small migration with nested subtasks, messages and finished tasks left on screen
+- **exit-on-error.ts** — Stopping at the first error, and printing it once
 - **silent-mode.ts** — No renderer, inspecting `QueueStats` directly
 - **skip.ts** — Boolean, sync/async, and in-execution skip patterns
 - **timeout.ts** — Queue-wide timeout with `TimeoutError`
-- **subtasks.ts** — Parallel and sequential child tasks via `Subtasks`
+- **subtasks.ts** — Parallel, sequential and generated child tasks via `Subtasks`, with a final step
 - **abort-signal.ts** — Cooperative cancellation with `ctx.signal`
 - **sqlite-reader.ts** — Streaming SQLite rows as queue tasks
 - **mg-context.ts** — Reading from an mg-context database with SqliteReader
