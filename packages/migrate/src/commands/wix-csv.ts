@@ -38,6 +38,12 @@ const options: CommandOption[] = [
         desc: 'Configure scraping tasks (assets = download assets, none = skip asset download). Legacy aliases for assets: img, media, files'
     },
     {
+        type: 'number',
+        flags: '--assetConcurrency',
+        defaultValue: 5,
+        desc: 'Maximum assets to download at the same time'
+    },
+    {
         type: 'boolean',
         flags: '--includeMainCategory',
         defaultValue: true,

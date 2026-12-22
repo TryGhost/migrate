@@ -18,6 +18,7 @@ By default, the command reads posts, converts Wix rich content to HTML, download
 | `--url`                 | string  | `null`   | URL to the live Wix site, used for source URLs, link fixing and stable Ghost IDs. Required.                         |
 | `--defaultAuthorName`   | string  | `null`   | Fallback author name when the CSV row has no author.                                                                |
 | `--scrape`              | array   | `assets` | Asset scraping mode. Use `assets`, `img`, `media`, or `files` to download assets; use `none` to skip.               |
+| `--assetConcurrency`    | number  | `5`      | Maximum assets to download at the same time.                                                                        |
 | `--includeMainCategory` | boolean | `true`   | Include the `Main Category` column as Ghost tags. Note: option name intentionally matches the current CLI spelling. |
 | `--includeCategories`   | boolean | `true`   | Include the `Categories` column as Ghost tags. Supports plain category names and legacy JSON arrays.                |
 | `--includeTags`         | boolean | `true`   | Include the `Tags` column as Ghost tags.                                                                            |
