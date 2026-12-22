@@ -10,8 +10,8 @@ import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map} from '@tryghost/mg-wix-csv';
 import type {WixOptions} from '@tryghost/mg-wix-csv';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -117,7 +117,7 @@ const initialize = (suppliedOptions: Argv): Task => {
                 await ctx.assetScraper.init();
             }
             ctx.linkFixer = new dependencies.LinkFixer();
-            task.output = `Workspace initialized at ${ctx.fileCache.cacheDir}`;
+            task.update({output: `Workspace initialized at ${ctx.fileCache.cacheDir}`});
         }
     };
 };
@@ -129,18 +129,13 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
         {
             title: 'Fetching content',
             task: async (ctx: WixCsvContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.posts}`;
-                        await ingest(options.posts, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Wix content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.posts}`});
+                    await ingest(options.posts, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Wix content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -166,7 +161,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Wix post was invalid. See the migration report.');
                 }
@@ -175,7 +170,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: WixCsvContext) => !ctx.allowScrape.assets,
-            task: (ctx: WixCsvContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: WixCsvContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -274,7 +269,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
 
 const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
     const options: WixCsvRunOptions = {...defaultOptions, ...suppliedOptions} as WixCsvRunOptions;
-    const runner = makeTaskRunner(getFullTaskList(options), {...options, topLevel: true});
+    const runner = makeTaskRunner(getFullTaskList(options), options);
     const run = runner.run.bind(runner);
     runner.run = async (context: WixCsvContext = {errors: [], warnings: []} as RunContext as WixCsvContext) => {
         let succeeded = false;
