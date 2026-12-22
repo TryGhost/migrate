@@ -157,7 +157,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: LibsynContext) => !ctx.allowScrape.assets,
-            task: (ctx: LibsynContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: LibsynContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

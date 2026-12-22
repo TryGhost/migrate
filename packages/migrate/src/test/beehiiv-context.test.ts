@@ -335,16 +335,16 @@ describe('beehiiv CSV context pipeline', () => {
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
                 [
-                    '1/4 Post',
-                    '2/4 Post',
-                    '3/4 Post',
-                    '4/4 Post',
-                    '1/3 Tag',
-                    '2/3 Tag',
-                    '3/3 Tag',
-                    '1/3 Author',
-                    '2/3 Author',
-                    '3/3 Author'
+                    '1/10 Post',
+                    '2/10 Post',
+                    '3/10 Post',
+                    '4/10 Post',
+                    '5/10 Tag',
+                    '6/10 Tag',
+                    '7/10 Tag',
+                    '8/10 Author',
+                    '9/10 Author',
+                    '10/10 Author'
                 ]
             );
 

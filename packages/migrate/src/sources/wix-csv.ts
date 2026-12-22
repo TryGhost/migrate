@@ -170,7 +170,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: WixCsvContext) => !ctx.allowScrape.assets,
-            task: (ctx: WixCsvContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: WixCsvContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

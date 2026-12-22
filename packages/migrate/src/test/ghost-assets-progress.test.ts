@@ -78,7 +78,7 @@ it('shows a task for each used post, tag and author, and saves their assets', as
 
     assert.deepEqual(
         task.subtasks.map(({title}) => title),
-        ['1/2: Post: post', '2/2: Post: page', '1/1: Tag: News - news', '1/1: Author: Writer - writer']
+        ['1/4: Post: post', '2/4: Post: page', '3/4: Tag: News - news', '4/4: Author: Writer - writer']
     );
     assert.ok(task.subtasks.every(subtask => subtask.status === 'completed'));
     const posts = await context.getAllPosts();

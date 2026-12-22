@@ -323,7 +323,7 @@ describe('Substack context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/6 Tag', '2/6 Tag', '3/6 Tag', '4/6 Tag', '5/6 Tag', '6/6 Tag', '1/1 Author']
+                ['1/9 Post', '2/9 Post', '3/9 Tag', '4/9 Tag', '5/9 Tag', '6/9 Tag', '7/9 Tag', '8/9 Tag', '9/9 Author']
             );
 
             const result = await imported(context);

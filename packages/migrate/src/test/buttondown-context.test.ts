@@ -336,7 +336,7 @@ describe('Buttondown context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/1 Tag']
+                ['1/3 Post', '2/3 Post', '3/3 Tag']
             );
             const post = (await imported(context)).posts.find((item: any) => item.slug === 'first');
             assert.match(

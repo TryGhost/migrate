@@ -221,7 +221,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: GhostContext) => !ctx.allowScrape.assets,
-            task: (ctx: GhostContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: GhostContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

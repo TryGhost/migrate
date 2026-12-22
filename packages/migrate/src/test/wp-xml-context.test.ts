@@ -298,8 +298,9 @@ describe('WordPress context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/5 Post', '2/5 Post', '3/5 Tag', '4/5 Tag', '5/5 Author']
             );
+            assert.equal(assets.output, '2 posts, 2 tags, 1 author');
             assert.ok(assets.subtasks.every(subtask => subtask.status === 'completed'));
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
             const meta = result.data.posts_meta.find((row: any) => row.post_id === result.data.posts[0].id);

@@ -511,7 +511,7 @@ describe('Tiny News context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/1 Tag', '1/1 Author']
+                ['1/4 Post', '2/4 Post', '3/4 Tag', '4/4 Author']
             );
             const photo = (await imported(context)).posts.find((item: Json) => item.slug === 'article-1');
             assert.match(photo.html, /src="__GHOST_URL__\/content\/images\/assets-example-com\/photo\.jpg"/);

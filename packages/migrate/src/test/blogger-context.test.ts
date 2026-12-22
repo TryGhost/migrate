@@ -379,7 +379,7 @@ describe('Blogger context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/1 Post', '1/3 Tag', '2/3 Tag', '3/3 Tag', '1/1 Author']
+                ['1/5 Post', '2/5 Tag', '3/5 Tag', '4/5 Tag', '5/5 Author']
             );
             const [result] = (await imported(context)).posts;
             assert.ok(result.html.includes('__GHOST_URL__/content/images/'));

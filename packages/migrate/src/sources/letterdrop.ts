@@ -183,7 +183,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: LetterdropContext) => !ctx.allowScrape.assets,
-            task: (ctx: LetterdropContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: LetterdropContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

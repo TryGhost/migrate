@@ -49,7 +49,7 @@ export const scrapePosts = (
     task: TaskContext,
     scrape: (post: PostContext, progress: TaskContext) => Promise<void>
 ): Subtasks => {
-    const total = context.db.stmts.countPosts.get()!.count;
+    const total = Number(context.db.stmts.countPosts.get()!.count);
     let index = 0;
     const createTasks = async function* (): AsyncGenerator<QueueTask> {
         for await (const post of context.streamPosts({batchSize: 25})) {
@@ -65,6 +65,7 @@ export const scrapePosts = (
     };
     return new Subtasks(createTasks(), {
         sequential: true,
+        total,
         after: async () => task.update({output: `${index} of ${total} posts`})
     });
 };

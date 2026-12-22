@@ -313,7 +313,7 @@ describe('Letterdrop context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
                 assets!.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/1 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/4 Post', '2/4 Tag', '3/4 Tag', '4/4 Author']
             );
             const entries = zipEntries(context.outputFile.path);
             const [result] = entries['ghost-import.json'].data.posts;

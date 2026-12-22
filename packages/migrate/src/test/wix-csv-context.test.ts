@@ -396,7 +396,7 @@ describe('Wix CSV context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
                 assets!.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/5 Post', '2/5 Post', '3/5 Tag', '4/5 Tag', '5/5 Author']
             );
             const item = (await imported(context)).posts.find((entry: any) => entry.slug === 'first');
             assert.match(item.feature_image, /^__GHOST_URL__\/content\/images\/.*cover/);

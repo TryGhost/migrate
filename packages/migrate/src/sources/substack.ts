@@ -405,7 +405,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: SubstackContext) => !ctx.allowScrape.assets,
-            task: (ctx: SubstackContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: SubstackContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

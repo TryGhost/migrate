@@ -340,11 +340,11 @@ describe('WordPress API context pipeline', () => {
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title.split(': ', 2).join(' ')),
                 [
-                    '1/1 Post',
+                    '1/4 Post',
                     // News plus the #wp tag the mapper adds
-                    '1/2 Tag',
-                    '2/2 Tag',
-                    '1/1 Author'
+                    '2/4 Tag',
+                    '3/4 Tag',
+                    '4/4 Author'
                 ]
             );
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));

@@ -6,7 +6,7 @@ import {setImmediate} from 'node:timers/promises';
 import errors from '@tryghost/errors';
 import {slugify} from '@tryghost/string';
 import {Queue, Subtasks} from '@tryghost/mg-queue';
-import type {Task} from '@tryghost/mg-queue';
+import type {Task, TaskContext} from '@tryghost/mg-queue';
 import {fileTypeFromBuffer} from 'file-type';
 import escapeStringRegexp from 'escape-string-regexp';
 import AssetCache from './AssetCache.js';
@@ -76,11 +76,19 @@ interface AssetItem {
 }
 
 interface AssetGroup {
-    /** Shown before each item's name, with its number. Items in groups without one only show their name. */
+    /** Shown before each item's name. */
     label?: string;
     total: number;
+    /** How many there are, such as `3 tags`. */
+    summary: string;
     items(): Iterable<AssetItem> | AsyncIterable<AssetItem>;
 }
+
+/** The part of an mg-queue task's context used to show a message with it. */
+type StepProgress = Pick<TaskContext, 'update'>;
+
+const countOf = (count: number, singular: string, plural = `${singular}s`) =>
+    `${count} ${count === 1 ? singular : plural}`;
 
 const getItemName = (data: {title?: any; name?: any; slug?: any}, id: unknown): string => {
     const name = [data.title || data.name, data.slug].filter(Boolean).join(' - ');
@@ -1051,13 +1059,15 @@ export default class AssetScraper {
      * Process every post, tag and author in a MigrateContext, with a task for each one and the assets it is currently
      * downloading listed beneath it. Return the result from an mg-queue task:
      *
-     *     task: async () => scraper.processContext(context)
+     *     task: async task => scraper.processContext(context, task)
+     *
+     * Everything is numbered together. Pass the task to show how many there are of each type with it.
      *
      * Up to `concurrency` assets download at once. A post's assets go first, and later posts use any spare downloads. If
      * an asset can't be stored, or a post can't be saved, no new work starts and the task fails once active work has
      * finished. Use the queue's `exitOnError` to stop the rest of the queue too.
      */
-    processContext(context: AssetEntityContext): Subtasks {
+    processContext(context: AssetEntityContext, step?: StepProgress): Subtasks {
         const {countPosts, countUsedTags, countUsedAuthors} = context.db.stmts;
         const types = [
             {label: 'Post', stream: 'streamPosts', total: countPosts.get()!.count},
@@ -1070,6 +1080,7 @@ export default class AssetScraper {
         const groups = types.map(({label, stream, total}): AssetGroup => ({
             label,
             total,
+            summary: countOf(total, label.toLowerCase()),
             // Entities are read as tasks reach them, so memory doesn't grow with the size of the content
             async *items() {
                 for await (const entity of context[stream]({batchSize: 25})) {
@@ -1081,7 +1092,7 @@ export default class AssetScraper {
                 }
             }
         }));
-        return this.#processGroups(groups);
+        return this.#processGroups(groups, step);
     }
 
     /**
@@ -1090,7 +1101,7 @@ export default class AssetScraper {
      * settings have one task for the site and one for the theme. For a file, call `writeUpdatedJson` afterwards to save
      * the result.
      */
-    processJson(): Subtasks {
+    processJson(step?: StepProgress): Subtasks {
         if (this.#jsonFilePath && !this.#originalExport) {
             throw new errors.ValidationError({
                 message: 'The Ghost export file has not been read yet. Call init() before processing it'
@@ -1112,9 +1123,10 @@ export default class AssetScraper {
         const unmatchedMeta = [...metaByPost.values()].flat();
 
         /** Each item is a row, followed by any others to process with it. */
-        const createGroup = (label: string, items: GhostContentObject[][]): AssetGroup => ({
+        const createGroup = (label: string, items: GhostContentObject[][], plural?: string): AssetGroup => ({
             label,
             total: items.length,
+            summary: countOf(items.length, label.toLowerCase(), plural),
             items: () =>
                 items.map(rows => ({
                     name: getItemName(rows[0], rows[0].id),
@@ -1126,12 +1138,13 @@ export default class AssetScraper {
 
         const createSettingsGroup = (name: string, fields: AssetField[]): AssetGroup => ({
             total: fields.length > 0 ? 1 : 0,
+            summary: name.toLowerCase(),
             items: () => (fields.length > 0 ? [{name, fields, save: () => {}}] : [])
         });
 
-        return this.#processGroups([
+        const groups = [
             createGroup('Post', posts),
-            createGroup('Post meta', toItems(unmatchedMeta)),
+            createGroup('Post meta', toItems(unmatchedMeta), 'post meta'),
             createGroup('Tag', toItems(ctx.tags ?? data?.tags)),
             createGroup('Author', toItems(ctx.users ?? data?.users)),
             createGroup('Newsletter', toItems(ctx.newsletters ?? data?.newsletters)),
@@ -1141,7 +1154,8 @@ export default class AssetScraper {
                 'Theme settings',
                 this.#getThemeSettingsFields(ctx.custom_theme_settings ?? data?.custom_theme_settings)
             )
-        ]);
+        ];
+        return this.#processGroups(groups, step);
     }
 
     #getSettingsFields(settings: SettingsItem[] = []): AssetField[] {
@@ -1198,7 +1212,14 @@ export default class AssetScraper {
     }
 
     /** Process each group in turn, with a task for each item and its assets. */
-    #processGroups(groups: AssetGroup[]): Subtasks {
+    #processGroups(groups: AssetGroup[], step?: StepProgress): Subtasks {
+        const itemCount = groups.reduce((sum, {total}) => sum + total, 0);
+        if (itemCount > 0) {
+            // Explains the total, as items of every type are numbered together
+            const summaries = groups.filter(({total}) => total > 0).map(({summary}) => summary);
+            step?.update({output: summaries.join(', ')});
+        }
+
         let stopped = false;
         const stop = (error: unknown): never => {
             stopped = true;
@@ -1332,15 +1353,13 @@ export default class AssetScraper {
         const items = async function* (): AsyncGenerator<Task> {
             const open = new Set<Promise<void>>();
             let itemOrder = 0;
-            for (const {label, total, items: getItems} of groups) {
-                let index = 0;
+            for (const {label, items: getItems} of groups) {
                 for await (const item of getItems()) {
                     // Let the previous item claim its download slots first, and the progress display update
                     await setImmediate();
                     if (stopped) {
                         return;
                     }
-                    index += 1;
                     itemOrder += 1;
                     let onClose = () => {};
                     const closed = new Promise<void>(resolve => {
@@ -1348,7 +1367,7 @@ export default class AssetScraper {
                     });
                     open.add(closed);
                     closed.then(() => open.delete(closed));
-                    const title = label ? `${index}/${total}: ${label}: ${item.name}` : item.name;
+                    const title = `${itemOrder}/${itemCount}: ${label ? `${label}: ` : ''}${item.name}`;
                     yield createItemTask(item, title, itemOrder, onClose);
                 }
                 await Promise.all(open);
@@ -1365,8 +1384,9 @@ export default class AssetScraper {
 
         return new Subtasks(guardedItems(), {
             concurrency: this.#concurrency,
+            total: itemCount,
             // List every item on small sites, but only the active ones on larger sites
-            keepOnScreen: groups.reduce((sum, {total}) => sum + total, 0) <= MAX_LISTED_ITEMS
+            keepOnScreen: itemCount <= MAX_LISTED_ITEMS
         });
     }
 

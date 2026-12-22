@@ -245,7 +245,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: JekyllContext) => !ctx.allowScrape.assets,
-            task: (ctx: JekyllContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: JekyllContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

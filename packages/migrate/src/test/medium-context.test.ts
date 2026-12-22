@@ -410,7 +410,7 @@ describe('Medium context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/3 Post', '2/3 Post', '3/3 Post', '1/3 Tag', '2/3 Tag', '3/3 Tag', '1/1 Author']
+                ['1/7 Post', '2/7 Post', '3/7 Post', '4/7 Tag', '5/7 Tag', '6/7 Tag', '7/7 Author']
             );
             // The second page failed to load, which is a warning.
             assert.equal(context.warningCount, 1);

@@ -17,7 +17,7 @@ export const runSubtasks = async (
 const noop = () => {};
 
 /** Run subtasks with live progress, keeping what would be on screen. */
-export const createDisplayRunner = (getSubtasks: () => Subtasks) => {
+export const createDisplayRunner = (getSubtasks: (task: TaskContext) => Subtasks) => {
     let frame = '';
     let runningTask: TaskContext | undefined;
     const draw = (text: string) => {
@@ -33,7 +33,7 @@ export const createDisplayRunner = (getSubtasks: () => Subtasks) => {
         async run() {
             await runSubtasks(task => {
                 runningTask = task;
-                return getSubtasks();
+                return getSubtasks(task);
             }, renderer);
             runningTask = undefined;
         },

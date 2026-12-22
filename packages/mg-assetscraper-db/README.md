@@ -41,7 +41,7 @@ await scraper.init();
 const queue = new Queue({renderer: 'dynamic'});
 await queue.run([{
     title: 'Fetch assets',
-    task: async () => scraper.processContext(context)
+    task: async task => scraper.processContext(context, task)
 }]);
 
 // Check for any failed downloads
@@ -51,13 +51,15 @@ scraper.close();
 await context.close();
 ```
 
-`processContext` returns subtasks for [mg-queue](../mg-queue). It works with [mg-context](../mg-context)'s `MigrateContext`, and saves each post, tag, and author for you. Each one has a task, with the assets being downloaded listed beneath it. Posts, tags, and authors are each numbered separately. With more than 30 in total, only the active ones are listed:
+`processContext` returns subtasks for [mg-queue](../mg-queue). It works with [mg-context](../mg-context)'s `MigrateContext`, and saves each post, tag, and author for you. Each one has a task, with the assets being downloaded listed beneath it. Everything is numbered together, and passing it the `task` shows how many there are of each type. With more than 30 in total, only the active ones are listed:
 
 ```
 › Fetch assets
- › 1/3: Post: Lorem Ipsum - lorem-ipsum
+ → 3 posts, 1 tag, 1 author
+ › 1/5: Post: Lorem Ipsum - lorem-ipsum
   ⠙ 1/25: https://old-site.com/1.jpg
   ⠙ 2/25: https://old-site.com/2.jpg
+ 0 of 5 completed
 ```
 
 Set `concurrency` to change how many assets download at once (default 5). The assets in one post are downloaded before those in the next, and later posts only use downloads the earlier ones leave spare. Each active download is held in memory, so use a low number for sites with large media files. Failed downloads keep their original URL and are counted on the post, such as `(1 failed)`.
@@ -84,7 +86,7 @@ await scraper.init();
 const queue = new Queue({renderer: 'dynamic'});
 await queue.run([{
     title: 'Fetch assets',
-    task: async () => scraper.processJson()
+    task: async task => scraper.processJson(task)
 }]);
 
 // Save the export with its new asset paths

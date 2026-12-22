@@ -335,7 +335,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: WpApiContext) => !ctx.allowScrape.assets,
-            task: (ctx: WpApiContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
+            task: (ctx: WpApiContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

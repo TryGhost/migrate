@@ -352,7 +352,7 @@ describe('Squarespace context pipeline', () => {
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/4 Post', '2/4 Post', '3/4 Post', '4/4 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/7 Post', '2/7 Post', '3/7 Post', '4/7 Post', '5/7 Tag', '6/7 Tag', '7/7 Author']
             );
 
             const result = await imported(context);

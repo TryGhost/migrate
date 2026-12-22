@@ -75,7 +75,7 @@ describe('processJson', () => {
     };
 
     const run = async () => {
-        const runner = createDisplayRunner(() => scraper.processJson());
+        const runner = createDisplayRunner(task => scraper.processJson(task));
         await runner.run();
         return runner.getDisplay();
     };
@@ -93,14 +93,15 @@ describe('processJson', () => {
         const {display, data} = await runAndRead();
 
         assert.deepEqual(display, [
-            '✓ 1/2: Post: Lorem Ipsum - lorem-ipsum',
-            '✓ 2/2: Post: Dolor - dolor',
-            '✓ 1/1: Tag: News - news',
-            '✓ 1/1: Author: Alice - alice',
-            '✓ 1/1: Newsletter: Weekly - weekly',
-            '✓ 1/1: Snippet: Signature',
-            '✓ Site settings',
-            '✓ Theme settings'
+            '→ 2 posts, 1 tag, 1 author, 1 newsletter, 1 snippet, site settings, theme settings',
+            '✓ 1/8: Post: Lorem Ipsum - lorem-ipsum',
+            '✓ 2/8: Post: Dolor - dolor',
+            '✓ 3/8: Tag: News - news',
+            '✓ 4/8: Author: Alice - alice',
+            '✓ 5/8: Newsletter: Weekly - weekly',
+            '✓ 6/8: Snippet: Signature',
+            '✓ 7/8: Site settings',
+            '✓ 8/8: Theme settings'
         ]);
         assert.deepEqual(requested, allFiles);
         assert.deepEqual(scraper.failedDownloads, []);
@@ -166,7 +167,7 @@ describe('processJson', () => {
         const {display, data} = await runAndRead();
 
         assert.deepEqual(data, readData(exportPath));
-        assert.equal(display[0], '✓ 1/2: Post: Lorem Ipsum - lorem-ipsum (4 failed)');
+        assert.equal(display[1], '✓ 1/8: Post: Lorem Ipsum - lorem-ipsum (4 failed)');
         assert.deepEqual(scraper.failedDownloads.map(({url}) => url).sort(), [...siteFiles].sort());
     });
 
@@ -270,10 +271,11 @@ describe('processJson', () => {
         for (const ctx of [data, {result: {data: nested}}]) {
             await init(new AssetScraper(fileCache, {domains: [cdn]}, ctx));
             assert.deepEqual(await run(), [
-                '✓ 1/1: Post: Lorem',
-                '✓ 1/1: Tag: News',
-                '✓ Site settings',
-                '✓ Theme settings'
+                '→ 1 post, 1 tag, site settings, theme settings',
+                '✓ 1/4: Post: Lorem',
+                '✓ 2/4: Tag: News',
+                '✓ 3/4: Site settings',
+                '✓ 4/4: Theme settings'
             ]);
             scraper.close();
         }
@@ -295,10 +297,11 @@ describe('processJson', () => {
         await init(new AssetScraper(fileCache, options, {posts, posts_meta: meta}));
 
         assert.deepEqual(await run(), [
-            '✓ 1/3: Post: Lorem',
-            '✓ 2/3: Post: No ID',
-            '✓ 3/3: Post: No ID either',
-            '✓ 1/1: Post meta: 2'
+            '→ 3 posts, 1 post meta',
+            '✓ 1/4: Post: Lorem',
+            '✓ 2/4: Post: No ID',
+            '✓ 3/4: Post: No ID either',
+            '✓ 4/4: Post meta: 2'
         ]);
         assert.deepEqual(requested, [`${cdn}/1.jpg`, `${cdn}/3.jpg`, `${cdn}/2.jpg`]);
         for (const {id, og_image: ogImage} of meta) {
@@ -343,8 +346,8 @@ describe('processJson', () => {
         assert.deepEqual(requested, allFiles);
         assert.equal(runner.tasks[0].subtasks[0].title, 'Assets');
         assert.equal(runner.tasks[0].subtasks[0].isCompleted(), true);
-        assert.equal(outputs[0], '1/2: Post: Lorem Ipsum - lorem-ipsum');
-        assert.ok(outputs.includes(`1/1: Tag: News - news: 1/1: ${baseUrl}/content/images/tag.jpg`));
+        assert.equal(outputs[0], '1/8: Post: Lorem Ipsum - lorem-ipsum');
+        assert.ok(outputs.includes(`3/8: Tag: News - news: 1/1: ${baseUrl}/content/images/tag.jpg`));
         assert.equal(outputs.at(-1), null);
         await scraper.doSettingsObject([settings as any]);
         assert.equal(settings.value, null);

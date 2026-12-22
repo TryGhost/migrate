@@ -1495,7 +1495,7 @@ describe('Asset Scraper', () => {
             const scraper = new AssetScraper(fileCache, {allowAllDomains: true}, ghostJsonFixture);
             await scraper.init();
 
-            const runner = createDisplayRunner(() => scraper.processJson());
+            const runner = createDisplayRunner(task => scraper.processJson(task));
             // Only the task titles matter here
             scraper.downloadExtractSave = async (src, content) => ({path: src, content});
             await runner.run();
@@ -1504,7 +1504,7 @@ describe('Asset Scraper', () => {
             for (const type of ['Post', 'Tag', 'Author']) {
                 assert.ok(display.some(line => line.includes(`: ${type}: `)));
             }
-            assert.ok(display.includes('✓ Site settings'));
+            assert.ok(display.some(line => line.endsWith(': Site settings')));
         });
 
         it('Throws for invalid Ghost export structure', async () => {
@@ -1817,7 +1817,7 @@ describe('Asset Scraper', () => {
         };
 
         const createContextRunner = (scraper: AssetScraper, context: ReturnType<typeof createContext>) =>
-            createDisplayRunner(() => scraper.processContext(context));
+            createDisplayRunner(task => scraper.processContext(context, task));
 
         const runContext = (scraper: AssetScraper, context: ReturnType<typeof createContext>) =>
             runSubtasks(() => scraper.processContext(context));
@@ -1849,14 +1849,17 @@ describe('Asset Scraper', () => {
             const running = runner.run();
             await wait(25);
             assert.deepEqual(runner.getDisplay(), [
+                '→ 2 posts',
                 '› 1/2: Post: Lorem Ipsum - lorem-ipsum',
                 '  › 1/3: https://example.com/1.jpg',
                 '  › 2/3: https://example.com/2.jpg',
-                '› 2/2: Post: Dolor - dolor'
+                '› 2/2: Post: Dolor - dolor',
+                '0 of 2 completed'
             ]);
             await running;
 
             assert.deepEqual(runner.getDisplay(), [
+                '→ 2 posts',
                 '✓ 1/2: Post: Lorem Ipsum - lorem-ipsum',
                 '✓ 2/2: Post: Dolor - dolor'
             ]);
@@ -1931,7 +1934,7 @@ describe('Asset Scraper', () => {
                 assert.deepEqual(errors, []);
                 assert.deepEqual(requested, [...new Set(paths.flat()), '/tag.jpg']);
                 assert.ok(most[1] <= 3);
-                assert.ok(events.indexOf('start 1/1: Tag: News') > events.indexOf('done 2/3: Post: Same title - 1'));
+                assert.ok(events.indexOf('start 4/4: Tag: News') > events.indexOf('done 2/4: Post: Same title - 1'));
                 assert.ok([...posts, ...tags].every(({saved}) => saved === 1));
                 assert.ok(posts.every(({data}) => !data.html.includes('https:')));
             });
@@ -2011,6 +2014,7 @@ describe('Asset Scraper', () => {
             await runner.run();
 
             assert.deepEqual(runner.getDisplay(), [
+                '→ 4 posts',
                 '✓ 1/4: Post: A title',
                 '✓ 2/4: Post: A name',
                 '✓ 3/4: Post: a-slug',
@@ -2018,7 +2022,7 @@ describe('Asset Scraper', () => {
             ]);
         });
 
-        it('lists only active entities when there are many, numbered by type', async () => {
+        it('lists only active entities when there are many, with a count of each type', async () => {
             const scraper = await createScraper({concurrency: 2});
             nock('https://example.com').get('/29.jpg').delay(50).reply(200, jpgImageBuffer);
             nock('https://example.com').get('/30.jpg').delay(50).reply(200, jpgImageBuffer);
@@ -2042,14 +2046,16 @@ describe('Asset Scraper', () => {
             });
             await wait(5);
             assert.deepEqual(runner.getDisplay(), [
-                '› 29/30: Post: post-29',
+                '→ 30 posts, 1 tag',
+                '› 29/31: Post: post-29',
                 '  › 1/1: https://example.com/29.jpg',
-                '› 30/30: Post: post-30',
-                '  › 1/1: https://example.com/30.jpg'
+                '› 30/31: Post: post-30',
+                '  › 1/1: https://example.com/30.jpg',
+                '28 of 31 completed'
             ]);
             await running;
 
-            assert.deepEqual(runner.getDisplay(), []);
+            assert.deepEqual(runner.getDisplay(), ['→ 30 posts, 1 tag']);
             assert.ok([...posts, ...tags].every(({saved}) => saved === 1));
         });
 
@@ -2138,7 +2144,12 @@ describe('Asset Scraper', () => {
             await runner.run();
 
             assert.deepEqual(order, ['read post', 'post', 'read tag', 'tag', 'read author', 'author']);
-            assert.deepEqual(runner.getDisplay(), ['✓ 1/1: Post: post', '✓ 1/1: Tag: tag', '✓ 1/1: Author: author']);
+            assert.deepEqual(runner.getDisplay(), [
+                '→ 1 post, 1 tag, 1 author',
+                '✓ 1/3: Post: post',
+                '✓ 2/3: Tag: tag',
+                '✓ 3/3: Author: author'
+            ]);
         });
 
         it('counts failed downloads on the post, leaves their URLs, and does not retry them', async () => {
@@ -2151,7 +2162,7 @@ describe('Asset Scraper', () => {
                 const post = createEntity({html});
                 const runner = createContextRunner(scraper, createContext({posts: [post]}));
                 await runner.run();
-                assert.deepEqual(runner.getDisplay(), ['✓ 1/1: Post: abc123 (1 failed)']);
+                assert.deepEqual(runner.getDisplay(), ['→ 1 post', '✓ 1/1: Post: abc123 (1 failed)']);
                 assert.equal(
                     post.data.html,
                     `${img('/missing.jpg')}<img src="__GHOST_URL__/content/images/example-com/image.jpg">`
