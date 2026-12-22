@@ -450,6 +450,9 @@ importers:
       '@tryghost/errors':
         specifier: 'catalog:'
         version: 3.4.8
+      '@tryghost/mg-queue':
+        specifier: workspace:*
+        version: link:../mg-queue
       '@tryghost/string':
         specifier: 0.3.11
         version: 0.3.11
