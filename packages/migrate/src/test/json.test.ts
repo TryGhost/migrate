@@ -9,6 +9,7 @@ import jsonEmail from '../commands/json/email.js';
 import jsonHtml from '../commands/json/html.js';
 import jsonHtmlCard from '../commands/json/html-card.js';
 import jsonSlugify from '../commands/json/slugify.js';
+import {recordRunner} from './helpers/record-runner.js';
 import type {RunContext} from '../lib/types.js';
 
 let directory: string;
@@ -81,14 +82,46 @@ describe('JSON utilities', () => {
 
     it('converts HTML to Lexical, optionally as HTML cards', async () => {
         const path = await ghostJSON({posts: [{title: 'Post', html: '<p>Hello</p>'}]});
-        const runner = getTaskRunner('html', path, {renderer: 'silent'});
-        assert.equal(runner.tasks[2].title, 'Convert HTML -> Lexical');
+        const runner = recordRunner({getTaskRunner: options => getTaskRunner('html', path, options)}, {});
         await runner.run(context());
+        assert.equal(runner.tasks[2].title, 'Convert HTML -> Lexical');
         const [post] = (await written(path)).posts;
         assert.equal(JSON.parse(post.lexical).root.children[0].type, 'paragraph');
 
-        const card = getTaskRunner('html', path, {renderer: 'silent', htmlCard: true});
+        const card = recordRunner({getTaskRunner: options => getTaskRunner('html', path, options)}, {htmlCard: true});
+        await card.run(context());
         assert.equal(card.tasks[2].title, 'Convert HTML -> Lexical [HTML Card]');
+    });
+
+    it('carries on when a resource fails, naming those that did', async t => {
+        t.mock.method(console, 'warn', () => {});
+        // Inline MathML can't be converted
+        const path = await ghostJSON({
+            posts: [
+                {title: 'Math', html: '<p>a <math><mi>x</mi></math> b</p>'},
+                {title: 'Post', html: '<p>Hello</p>'}
+            ]
+        });
+        const runner = recordRunner({getTaskRunner: options => getTaskRunner('html', path, options)}, {});
+        const ctx = context();
+        await runner.run(ctx);
+        const {output, status, subtasks} = runner.tasks[2];
+        assert.deepEqual([status, output], ['completed', '1 failed: Converting Math']);
+        assert.deepEqual(
+            subtasks.map(({title}) => title),
+            ['Converting Math (failed)', 'Converting Post']
+        );
+        assert.deepEqual(ctx.errors, []);
+        const [math, post] = (await written(path)).posts;
+        assert.equal(math.lexical, undefined);
+        assert.ok(post.lexical);
+
+        const many = await ghostJSON({
+            posts: [1, 2, 3, 4, 5, 6].map(title => ({title, html: '<p>a <math><mi>x</mi></math> b</p>'}))
+        });
+        const manyRunner = recordRunner({getTaskRunner: options => getTaskRunner('html', many, options)}, {});
+        await manyRunner.run(context());
+        assert.match(manyRunner.tasks[2].output!, /^6 failed: (Converting \d, ){5}…$/);
     });
 
     it('records errors when the file has no resources to work on', async () => {
