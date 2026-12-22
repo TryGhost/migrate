@@ -4,7 +4,7 @@ import {join, resolve, basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import type {Readable} from 'node:stream';
 import {MigrateContext} from '@tryghost/mg-context';
-import type {AuthorContext, JsonObject, MappingSummary, PostContext, TagContext} from '@tryghost/mg-context';
+import type {JsonObject, MappingSummary, PostContext} from '@tryghost/mg-context';
 import MgWebScraper from '@tryghost/mg-webscraper';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
@@ -16,15 +16,6 @@ import type {DiscoverResult, WpApiOptions} from '@tryghost/mg-wp-api';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
-
-/** A post, tag or author the asset scraper visits. */
-type AssetEntity = PostContext | TagContext | AuthorContext;
-
-/** MigrateContext's forEachPost / forEachTag / forEachAuthor, as the asset loop calls them by name. */
-type EntityIterator = (
-    callback: (entity: AssetEntity) => Promise<void>,
-    options?: {batchSize?: number}
-) => Promise<void>;
 
 /** Where the finished ZIP and report go in place of `--outputPath`, when a caller supplies one. */
 interface OutputStorage {
@@ -39,6 +30,7 @@ interface WpApiSourceOptions extends WpApiOptions {
     cache: boolean;
     report: boolean;
     postsPerFile: number;
+    assetConcurrency?: number;
     batch: number;
 }
 
@@ -232,6 +224,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                         allowAllDomains: true,
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure =>
                             ctx.migrateContext.recordDiagnostic('operation:warning', failure as unknown as JsonObject)
                     });
@@ -367,32 +360,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: WpApiContext) => !ctx.allowScrape.assets,
-            task: (ctx: WpApiContext, task) =>
-                task.newListr(
-                    [
-                        ['Posts', 'forEachPost', 'countPosts'] as const,
-                        ['Tags', 'forEachTag', 'countUsedTags'] as const,
-                        ['Authors', 'forEachAuthor', 'countUsedAuthors'] as const
-                    ].map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx, subtask) => {
-                            let processed = 0;
-                            const total = ctx.migrateContext.db.stmts[count].get()!.count;
-                            subtask.title = `${title} (${processed}/${total})`;
-                            await (ctx.migrateContext as unknown as Record<typeof iterate, EntityIterator>)[iterate](
-                                async entity => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper!.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                },
-                                {batchSize: 25}
-                            );
-                            subtask.output = null;
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: WpApiContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

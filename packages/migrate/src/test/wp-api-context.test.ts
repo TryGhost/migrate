@@ -7,7 +7,6 @@ import {Readable} from 'node:stream';
 import nock from 'nock';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {MigrateContext} from '@tryghost/mg-context';
-import AssetScraper from '@tryghost/mg-assetscraper-db';
 import WebScraper from '@tryghost/mg-webscraper';
 import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/wp-api.js';
@@ -97,6 +96,7 @@ describe('WordPress API context pipeline', () => {
     it('registers rereading, chunking and cache naming options', () => {
         assert.equal(command.defaults.rereadSource, false);
         assert.equal(command.defaults.postsPerFile, 2000);
+        assert.equal(command.defaults.assetConcurrency, 5);
         assert.equal(command.defaults.cacheName, null);
         assert.equal(command.defaults.report, false);
         assert.equal(command.defaults.removeDuplicateFeatureImage, true);
@@ -335,12 +335,13 @@ describe('WordPress API context pipeline', () => {
             assert.ok(image.isDone());
             const assets: any = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
-                assets.subtasks.map((subtask: any) => [subtask.title, subtask.output]),
+                assets.subtasks.map((subtask: any) => subtask.title.split(': ', 2).join(' ')),
                 [
-                    ['Posts (1/1)', null],
+                    '1/1 Post',
                     // News plus the #wp tag the mapper adds
-                    ['Tags (2/2)', null],
-                    ['Authors (1/1)', null]
+                    '1/2 Tag',
+                    '2/2 Tag',
+                    '1/1 Author'
                 ]
             );
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
@@ -582,30 +583,16 @@ describe('WordPress API context pipeline edge cases', () => {
         }
     });
 
-    it('labels asset progress by title, name or Ghost ID when an entity has no slug', async () => {
+    it('passes --assetConcurrency to the asset scraper', async () => {
         const fx = await setup();
-        const entities = [
-            {get: () => '', data: {title: 'A title'}},
-            {get: () => '', data: {name: 'A name'}},
-            {get: () => '', data: {}, ghostId: 'a-ghost-id'}
-        ];
-        const forEach = mock.method(MigrateContext.prototype, 'forEachAuthor', async (callback: any) => {
-            for (const entity of entities) {
-                await callback(entity);
-            }
-        });
-        const processAssets = mock.method(AssetScraper.prototype, 'processAssets', async () => {});
         try {
-            wordpress({posts: [post(1)], users: [user]});
-            const context: any = {};
-            await source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']}).run(context);
-            assert.deepEqual(
-                processAssets.mock.calls.slice(-3).map(call => call.arguments[0]),
-                entities
+            await assert.rejects(
+                source
+                    .getTaskRunner({...fx.options, zip: false, scrape: ['assets'], assetConcurrency: 0})
+                    .run({} as any),
+                /`concurrency` must be a positive integer/
             );
         } finally {
-            forEach.mock.restore();
-            processAssets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
