@@ -11,10 +11,11 @@ import {MigrateContext} from '@tryghost/mg-context';
 import {ui} from '@tryghost/pretty-cli';
 import source, {postProcessor, scrapeConfig} from '../sources/medium.js';
 import command from '../commands/medium.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const KEY = '0123456789abcdef01234567:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-/** A listr context, as these tests read it back after a run. */
+/** A run's context, as these tests read it back after a run. */
 type Ctx = Record<string, any>;
 
 /** Ghost import JSON tables, by name. */
@@ -160,10 +161,10 @@ describe('Medium context pipeline', () => {
         const fx = await setup({...files, 'posts/no-id.html': post({title: 'No ID'})});
         try {
             const first: Ctx = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 2});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 2});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 4, imported: 3, skipped: 1});
@@ -197,7 +198,7 @@ describe('Medium context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: Ctx = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 3);
@@ -212,9 +213,9 @@ describe('Medium context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Ctx = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /ENOENT/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, {
@@ -395,14 +396,16 @@ describe('Medium context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: Ctx = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
             await runner.run(context);
             assert.ok(web.isDone());
             assert.ok(images.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '3 of 3 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (3/3)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://medium.com/@JoeBloggs/first-abc123', 'https://medium.com/@JoeBloggs/second-def456', null]
             );
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
