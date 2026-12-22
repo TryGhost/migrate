@@ -127,12 +127,14 @@ await context.forEachPost(async (post) => {
 
 ### Legacy pipeline with `hydrate`
 
-In the legacy pipeline, `hydrate` creates a Listr task array that scrapes all posts in `ctx.result.posts`:
+In the legacy pipeline, `hydrate` creates an array of tasks that scrapes all posts in `ctx.result.posts`:
 
 ```js
+import {Queue} from '@tryghost/mg-queue';
+
 const tasks = webScraper.hydrate(ctx);
-const runner = makeTaskRunner(tasks, options);
-await runner.run();
+const queue = new Queue({concurrency: 1, renderer: 'dynamic'});
+await queue.run(tasks);
 ```
 
 Each task calls `scrapeUrl` for one post, then merges the result into `post.data` via `processScrapedData`.
@@ -141,7 +143,7 @@ Each task calls `scrapeUrl` for one post, then merges the result into `post.data
 
 1. **`scrapeUrl(url, config, filename, wait)`** — checks the file cache for `{filename}.json`. If cached, returns it. Otherwise scrapes the URL, writes the response to the cache, strips empty fields, and optionally waits before returning.
 2. **`scrapePost(post, options)`** — gets the URL from `post.getSourceValue('url')`, calls `scrapeUrl`, stores the raw response on `post.webscrapeData`, runs the `postProcessor`, then sets each non-empty field via `post.set()`.
-3. **`hydrate(ctx)`** — maps `ctx.result.posts` to Listr task objects, each calling `scrapeUrl` then `processScrapedData` to merge into the post's mutable `data` object.
+3. **`hydrate(ctx)`** — maps `ctx.result.posts` to task objects, each calling `scrapeUrl` then `processScrapedData` to merge into the post's mutable `data` object.
 
 ## Develop
 
