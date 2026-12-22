@@ -7,12 +7,12 @@ import MgWebScraper from '@tryghost/mg-webscraper';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, entryUrl} from '@tryghost/mg-chorus';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {Readable} from 'node:stream';
 import type {MappingSummary, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {ChorusOptions} from '@tryghost/mg-chorus';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
@@ -126,18 +126,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: ChorusContext, task: TaskWrapper) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.entries.join(', ')}`;
-                        await ingest(options.entries, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Chorus content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.entries.join(', ')}`});
+                    await ingest(options.entries, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Chorus content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -163,7 +158,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Chorus entry was invalid. See the migration report.');
                 }
@@ -178,7 +173,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     const url = entryUrl(
                         JSON.parse(ctx.migrateContext.sources.get('entry', post.lookupKey!)!.content)
                     )!;
-                    subtask.output = url;
+                    subtask.update({output: url});
                     // Fetch failures are optional; setter errors are not.
                     let response: ScrapeResponse;
                     try {
@@ -204,28 +199,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         }
                     }
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = (ctx.migrateContext.db.stmts.countPosts.get() as {count: number}).count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async post => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, task, scrape);
             }
         },
         {
@@ -321,7 +295,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: Partial<ChorusContext> = {errors: [], warnings: []}) => {
         let succeeded = false;

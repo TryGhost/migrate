@@ -12,6 +12,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import source from '../sources/chorus.js';
 import command from '../commands/chorus.js';
 import type {Argv, CommandOption, Sywac} from '../lib/types.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 /** Parsed JSON and migration contexts, which the tests inspect loosely. */
 type Json = Record<string, any>;
@@ -138,10 +139,10 @@ describe('Chorus context pipeline', () => {
         const fx = await setup([...entries, entry('invalid', {createdAt: 'never'})]);
         try {
             const first: Json = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1, addPrimaryTag: 'News'});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1, addPrimaryTag: 'News'});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -186,7 +187,7 @@ describe('Chorus context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: Json = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addPrimaryTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addPrimaryTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -205,9 +206,9 @@ describe('Chorus context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Json = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /ENOENT/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, [entry('fresh')]);
@@ -374,13 +375,15 @@ describe('Chorus context pipeline', () => {
             .reply(404);
         try {
             const context: Json = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
             await runner.run(context);
             assert.ok(web.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '2 of 2 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (2/2)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://example.com/2019/9/26/12345678/my-article', 'https://example.com/2019/9/25/23456789/marius']
             );
             // The second page failed to load, which is a warning.
             assert.equal(context.warningCount, 1);
