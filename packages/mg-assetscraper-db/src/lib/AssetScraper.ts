@@ -55,7 +55,7 @@ const GHOST_URL = '__GHOST_URL__';
 
 // Files on the Ghost site itself. Other uses of the placeholder are links to pages.
 const GHOST_FILE_REGEX =
-    /__GHOST_URL__\/content\/(?:images|media|files)\/.+?(?=["')<\\\s]|&quot;|,(?:\s|https?:|__GHOST_URL__)|,?$)/gim;
+    /__GHOST_URL__\/content\/(?:images|media|files)\/(?:[^"')<\\\s&,]|&(?!quot;)|,(?!\s|https?:|__GHOST_URL__|$))+/gim;
 
 // The smart renderer summarises longer lists, with its own numbering
 const MAX_LISTED_ITEMS = 30;
@@ -142,8 +142,8 @@ export default class AssetScraper {
             optimize: options.optimize ?? true
         };
 
-        // Set the base URL, but also trim the trailing slash
-        this.#baseUrl = options.baseUrl ? options.baseUrl.replace(/\/+$/, '') : false;
+        // Set the base URL, but also trim trailing slashes. The lookbehind keeps this fast for long runs of them
+        this.#baseUrl = options.baseUrl ? options.baseUrl.replace(/(?<!\/)\/+$/, '') : false;
         if (this.#baseUrl && !(/^https?:\/\//i.test(this.#baseUrl) && URL.canParse(this.#baseUrl))) {
             throw new errors.ValidationError({
                 message: 'AssetScraper `baseUrl` must be a full URL, such as `https://example.com`'

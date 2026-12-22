@@ -101,5 +101,8 @@ it('passes on storage failures and stops later processing', async () => {
 
     assert.ok(!requested.some(url => /tag|author/.test(url)));
     const posts = await context.getAllPosts();
-    assert.ok(posts.every((post: any) => post.get('html').includes('https://example.com/')));
+    assert.deepEqual(
+        posts.map((post: any) => post.get('html')),
+        ['post', 'page'].map(name => `<img src="https://example.com/${name}.gif">`)
+    );
 });

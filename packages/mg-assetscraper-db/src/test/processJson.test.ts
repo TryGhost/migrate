@@ -141,8 +141,8 @@ describe('processJson', () => {
         assert.deepEqual(requested, allFiles);
     });
 
-    it('only needs `baseUrl`, with or without a trailing slash', async () => {
-        await init(new AssetScraper(fileCache, exportPath, {baseUrl: `${baseUrl}/`, concurrency: 1}));
+    it('only needs `baseUrl`, with or without trailing slashes', async () => {
+        await init(new AssetScraper(fileCache, exportPath, {baseUrl: `${baseUrl}//`, concurrency: 1}));
         await run();
         assert.deepEqual(requested, siteFiles);
     });
@@ -189,7 +189,9 @@ describe('processJson', () => {
             assert.deepEqual(scraper.foundItems.splice(0), [file, media], content);
         }
 
-        await scraper.inlineContent('"__GHOST_URL__/about/" "__GHOST_URL__/content/themes/a.css"');
+        await scraper.inlineContent(
+            '"__GHOST_URL__/about/" "__GHOST_URL__/content/themes/a.css" "__GHOST_URL__/content/images/"'
+        );
         assert.deepEqual(scraper.foundItems, []);
     });
 
