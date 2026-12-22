@@ -11,8 +11,8 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {urlUtils} from '@tryghost/mg-utils';
 import {ingest, map, siteUrl} from '@tryghost/mg-libsyn';
 import type {LibsynOptions} from '@tryghost/mg-libsyn';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -116,18 +116,13 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetching content',
             task: async (ctx: LibsynContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = 'Fetching the Libsyn RSS feed';
-                        await ingest(options.url, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Libsyn content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: 'Fetching the Libsyn RSS feed'});
+                    await ingest(options.url, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Libsyn content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -153,7 +148,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Libsyn episode was invalid. See the migration report.');
                 }
@@ -162,7 +157,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: LibsynContext) => !ctx.allowScrape.assets,
-            task: (ctx: LibsynContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: LibsynContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -257,7 +252,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: LibsynContext = {errors: [], warnings: []} as RunContext as LibsynContext) => {
         let succeeded = false;
