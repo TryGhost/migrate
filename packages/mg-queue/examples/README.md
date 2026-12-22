@@ -16,7 +16,7 @@ npx tsx examples/verbose-renderer.ts
 
 ## dynamic-renderer.ts
 
-A migration with 20,000 posts, using the dynamic renderer with `keepOnScreen`. Steps stay on screen with their results, while posts and their images are only shown when active. Posts come from a generator, so memory doesn't grow with how many there are.
+A migration with 20,000 posts, using the dynamic renderer with `keepOnScreen`. Steps stay on screen with their results, while posts and their images are only shown when active, with a count of the finished posts beneath them. Posts come from a generator, so memory doesn't grow with how many there are.
 
 ```bash
 npx tsx examples/dynamic-renderer.ts

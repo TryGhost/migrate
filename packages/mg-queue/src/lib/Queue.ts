@@ -40,6 +40,8 @@ export interface SubtasksOptions {
     after?: () => Promise<void>;
     /** With `DynamicRenderer`'s `keepOnScreen`, leave these on screen once they finish. For short lists. */
     keepOnScreen?: boolean;
+    /** How many subtasks to expect, to show progress with. Only needed for a generator, as arrays use their length. */
+    total?: number;
 }
 
 export class Subtasks {
@@ -48,6 +50,7 @@ export class Subtasks {
     readonly timeout?: number;
     readonly after?: () => Promise<void>;
     readonly keepOnScreen?: boolean;
+    readonly total?: number;
 
     /** Pass a generator to create subtasks as they are reached, so memory doesn't grow with how many there are. */
     constructor(tasks: TaskSource, options?: SubtasksOptions) {
@@ -57,6 +60,7 @@ export class Subtasks {
         this.timeout = options?.timeout;
         this.after = options?.after;
         this.keepOnScreen = options?.keepOnScreen;
+        this.total = options?.total ?? (Array.isArray(tasks) ? tasks.length : undefined);
     }
 }
 
@@ -391,6 +395,7 @@ export class Queue {
                     `Subtasks.concurrency for "${task.title}"`
                 );
                 const subtaskTimeout = result.timeout ?? effectiveTimeout;
+                this.#renderer.onSubtasksStart?.(info, result.total);
                 subtaskResult = await this.#runSubtasks(
                     result.tasks,
                     depth + 1,

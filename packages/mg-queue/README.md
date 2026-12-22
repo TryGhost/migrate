@@ -145,6 +145,30 @@ await queue.run(tasks);
 - Subtasks still disappear once they finish. To keep a short list of them, as with the posts above, also set [`keepOnScreen` on their `Subtasks`](#subtasks-1).
 - The running count (`✓ 41 | ⊘ 2 | ✗ 1`) isn't shown, as the list already shows what has finished.
 
+### Subtask Progress
+
+While a top-level task runs its [subtasks](#subtasks), the dynamic renderer counts those that have finished in a line beneath them. The line disappears once the task finishes:
+
+```
+✓ Read export
+⠹ Download images
+  ⠹ 147/895: Coffee
+    ⠹ beans.jpg
+  ⠹ 148/895: Tea
+  123 of 895 completed - 3 failed - 2 skipped
+- Write import file
+```
+
+- Only a task's own subtasks are counted, not any nested within them.
+- The total is only known for an array of subtasks. For a generator, [set `total`](#large-numbers-of-subtasks) if you know it, or the line only shows how many have completed.
+- Set `statusLineLevels` to choose which tasks have one. The default is `1`, for top-level tasks only. Use `2` to include their subtasks too, `Infinity` for every task with subtasks, or `0` for none:
+
+```typescript
+new DynamicRenderer({keepOnScreen: true, statusLineLevels: 2})
+```
+
+### Other Output
+
 Anything else written to the terminal while the queue runs, such as a warning, is moved above the live output.
 
 ### Titles and Messages
@@ -475,7 +499,10 @@ async function* generatePosts(): AsyncGenerator<Task> {
 const tasks: Task[] = [
     {
         title: 'Process posts',
-        task: async () => new Subtasks(generatePosts(), {concurrency: 5})
+        task: async () => new Subtasks(generatePosts(), {
+            concurrency: 5,
+            total: postCount // Optional, to show progress as `123 of 895 completed`
+        })
     }
 ];
 ```
@@ -561,6 +588,7 @@ interface SubtasksOptions {
     timeout?: number;       // Timeout per subtask in ms (default: inherits from queue)
     after?: () => Promise<void>; // Runs once every started subtask has settled, even if some failed
     keepOnScreen?: boolean; // Leave finished subtasks on screen (with DynamicRenderer's keepOnScreen)
+    total?: number;         // How many subtasks to expect, to show progress with (default: an array's length)
 }
 ```
 
@@ -600,6 +628,7 @@ new DynamicRenderer(options?: DynamicRendererOptions)
 |---|---|---|---|
 | `keepOnScreen` | `boolean` | `false` | List every root task from the start, and leave them on screen once they finish. Needs an array of tasks |
 | `errorDetails` | `boolean` | `true` | Print stack traces at the end. When `false`, `keepOnScreen` leaves failed tasks on screen with their messages instead |
+| `statusLineLevels` | `number` | `1` | How many levels of tasks count their finished subtasks in a line beneath them while they run |
 | `output` | `LiveOutput` | `log-update` on `process.stdout` | Where live output is written. Useful for tests |
 | `streams` | `SharedStream[]` | `process.stdout` and `process.stderr` | Streams to watch for other output, which is moved above the live output. Defaults to none with a custom `output` |
 
@@ -622,6 +651,7 @@ interface Renderer {
     onTaskPending?(info: TaskInfo): void; // A task in an array is waiting to start
     onTaskStart(info: TaskInfo): void;
     onTaskUpdate?(info: TaskInfo): void;  // ctx.update() was called
+    onSubtasksStart?(info: TaskInfo, total?: number): void; // The task returned subtasks
     onTaskComplete(info: TaskInfo): void;
     onTaskError(info: TaskInfo, error: Error): void;
     onTaskSkip(info: TaskInfo): void;

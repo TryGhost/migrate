@@ -75,6 +75,8 @@ const tasks: Task[] = [
         task: async (ctx) => {
             return new Subtasks(generatePosts(), {
                 concurrency: 5,
+                // A generator's length isn't known, so this lets the status line show `… of 20000 completed`
+                total: POST_COUNT,
                 after: async () => {
                     ctx.update({output: `${format(downloaded)} downloaded, ${format(failed)} failed`});
                 }

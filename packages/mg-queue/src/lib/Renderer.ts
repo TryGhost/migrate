@@ -21,6 +21,8 @@ export interface Renderer {
     onTaskStart(info: TaskInfo): void;
     /** The task changed its title or output. */
     onTaskUpdate?(info: TaskInfo): void;
+    /** The task returned subtasks. `total` is how many to expect, if known. */
+    onSubtasksStart?(info: TaskInfo, total?: number): void;
     onTaskComplete(info: TaskInfo): void;
     onTaskError(info: TaskInfo, error: Error): void;
     onTaskSkip(info: TaskInfo): void;

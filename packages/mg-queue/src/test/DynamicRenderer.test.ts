@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {stripVTControlCharacters} from 'node:util';
+import chalk from 'chalk';
 import {describe, it, beforeEach, afterEach} from 'node:test';
 
-import {DynamicRenderer, TaskInfo, LiveOutput, SharedStream} from '../index.js';
+import {DynamicRenderer, Queue, Subtasks} from '../index.js';
+import type {DynamicRendererOptions, LiveOutput, SharedStream, Task, TaskContext, TaskInfo} from '../index.js';
 
 function info(title: string, depth = 0, parentTitle?: string, taskId?: number): TaskInfo {
     return {title, depth, parentTitle, taskId};
@@ -537,6 +539,138 @@ describe('DynamicRenderer', () => {
             '- Next'
         ]);
         assert.deepEqual(consoleLogs, []);
+    });
+
+    describe('status line', () => {
+        /** Run a step with subtasks, one of which has its own, and return the frame drawn once `last` starts. */
+        const getFrames = async (options: DynamicRendererOptions, createSubtasks: (tasks: Task[]) => Subtasks) => {
+            let frame = '';
+            let runningFrame = '';
+            const renderer = new DynamicRenderer({
+                keepOnScreen: true,
+                errorDetails: false,
+                ...options,
+                output: Object.assign(
+                    (text: string) => {
+                        frame = stripVTControlCharacters(text);
+                    },
+                    {clear() {}, done() {}}
+                )
+            });
+            let step: TaskContext;
+            const subtasks: Task[] = [
+                {title: 'one', task: async () => {}},
+                {title: 'two', task: async () => {}},
+                {
+                    title: 'bad',
+                    task: async () => {
+                        throw new Error('Failed');
+                    }
+                },
+                {title: 'skipped', skip: true, task: async () => {}},
+                {title: 'skips itself', task: async ctx => ctx.skip()},
+                {
+                    title: 'nested',
+                    task: async () =>
+                        new Subtasks([
+                            {title: 'first', task: async () => {}},
+                            {
+                                title: 'last',
+                                task: async () => {
+                                    // Updates to the step are drawn at once
+                                    step.update({});
+                                    runningFrame = frame;
+                                }
+                            }
+                        ])
+                }
+            ];
+            await new Queue({concurrency: 1, renderer}).run([
+                {
+                    title: 'Step',
+                    task: async ctx => {
+                        step = ctx;
+                        return createSubtasks(subtasks);
+                    }
+                },
+                {title: 'Next', task: async () => {}}
+            ]);
+            return {running: runningFrame.split('\n'), finished: frame.split('\n')};
+        };
+        const finished = ['! Step', '  ! bad', '    → Failed', '✓ Next'];
+
+        it('counts the finished subtasks of top-level tasks, until they finish', async () => {
+            const frames = await getFrames({}, tasks => new Subtasks(tasks));
+            assert.deepEqual(frames.running, [
+                '⠋ Step',
+                '  ! bad',
+                '    → Failed',
+                '  ⠋ nested',
+                '    ⠋ last',
+                '  2 of 6 completed - 1 failed - 2 skipped',
+                '- Next'
+            ]);
+            assert.deepEqual(frames.finished, finished);
+        });
+
+        it('uses the given total for generated subtasks, or leaves it out', async () => {
+            const generate = function* (tasks: Task[]) {
+                yield* tasks;
+            };
+            const known = await getFrames({}, tasks => new Subtasks(generate(tasks), {total: 10}));
+            assert.equal(known.running.at(-2), '  2 of 10 completed - 1 failed - 2 skipped');
+            const unknown = await getFrames({}, tasks => new Subtasks(generate(tasks)));
+            assert.equal(unknown.running.at(-2), '  2 completed - 1 failed - 2 skipped');
+        });
+
+        it('shows for as many levels as `statusLineLevels`', async () => {
+            const none = await getFrames({statusLineLevels: 0}, tasks => new Subtasks(tasks));
+            assert.ok(!none.running.some(line => line.includes('completed')));
+            const all = await getFrames({statusLineLevels: Infinity}, tasks => new Subtasks(tasks));
+            assert.deepEqual(all.running.slice(3), [
+                '  ⠋ nested',
+                '    ⠋ last',
+                '    1 of 2 completed',
+                '  2 of 6 completed - 1 failed - 2 skipped',
+                '- Next'
+            ]);
+            assert.deepEqual(all.finished, finished);
+        });
+
+        it('colours each count, with grey between them', t => {
+            const {level} = chalk;
+            t.after(() => {
+                chalk.level = level;
+            });
+            chalk.level = 3;
+            const step = {title: 'Step', depth: 0, taskId: 0};
+            const subtask = (taskId: number) => ({title: 'Subtask', depth: 1, parentId: 0, taskId});
+            const renderer = makeRenderer({keepOnScreen: true});
+            renderer.onTaskPending(step);
+            renderer.onTaskStart(step);
+            renderer.onSubtasksStart(step, 3);
+            renderer.onTaskComplete(subtask(1));
+            renderer.onTaskError(subtask(2), new Error('Failed'));
+            renderer.onTaskSkip(subtask(3));
+            renderer.onTaskUpdate(step);
+            const frame = outputCalls.renders.at(-1)!;
+            renderer.onQueueEnd({completed: 1, skipped: 1, errors: []});
+            const separator = chalk.gray(' - ');
+            assert.equal(
+                frame.split('\n')[1],
+                `  ${chalk.green('1 of 3 completed')}${separator}${chalk.red('1 failed')}${separator}${chalk.yellow('1 skipped')}`
+            );
+        });
+
+        it('leaves out the line when there are no subtasks', () => {
+            const renderer = makeRenderer({keepOnScreen: true});
+            renderer.onTaskPending({title: 'Step', depth: 0, taskId: 0});
+            renderer.onTaskStart({title: 'Step', depth: 0, taskId: 0});
+            renderer.onSubtasksStart({title: 'Step', depth: 0, taskId: 0}, 0);
+            renderer.onTaskUpdate({title: 'Step', depth: 0, taskId: 0});
+            assert.equal(stripVTControlCharacters(outputCalls.renders.at(-1)!), '⠋ Step');
+            renderer.onQueueEnd({completed: 0, skipped: 0, errors: []});
+        });
     });
 
     it('moves other output above the live output a line at a time, until the queue ends', async () => {

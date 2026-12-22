@@ -13,6 +13,13 @@ interface RunningTask extends TaskInfo {
     status: 'pending' | 'running' | 'completed' | 'skipped' | 'failed';
 }
 
+interface SubtaskCounts {
+    total?: number;
+    completed: number;
+    failed: number;
+    skipped: number;
+}
+
 /**
  * The subset of `log-update` this renderer drives. Injectable so tests can capture
  * output instead of writing ANSI escapes to the real `process.stdout`: raw writes
@@ -45,6 +52,11 @@ export interface DynamicRendererOptions {
      * on screen with their messages instead. Default `true`.
      */
     errorDetails?: boolean;
+    /**
+     * How many levels of tasks count their finished subtasks in a line beneath them while they run. Default `1`, for
+     * top-level tasks only. Use `0` for none, or `Infinity` for every task with subtasks.
+     */
+    statusLineLevels?: number;
 }
 
 export class DynamicRenderer implements Renderer {
@@ -59,6 +71,8 @@ export class DynamicRenderer implements Renderer {
     #output: LiveOutput;
     #streams: SharedStream[];
     #errorDetails: boolean;
+    #statusLineLevels: number;
+    #subtaskCounts: Map<string, SubtaskCounts> = new Map();
     #isDrawing = false;
     #restoreStreams: (() => void)[] = [];
 
@@ -67,6 +81,7 @@ export class DynamicRenderer implements Renderer {
         this.#output = options?.output ?? createLogUpdate(process.stdout);
         this.#streams = options?.streams ?? (options?.output ? [] : [process.stdout, process.stderr]);
         this.#errorDetails = options?.errorDetails ?? true;
+        this.#statusLineLevels = options?.statusLineLevels ?? 1;
     }
 
     #taskKey(info: TaskInfo): string {
@@ -98,6 +113,12 @@ export class DynamicRenderer implements Renderer {
         this.#renderStep(info);
     }
 
+    onSubtasksStart(info: TaskInfo, total?: number): void {
+        if (info.depth < this.#statusLineLevels) {
+            this.#subtaskCounts.set(this.#taskKey(info), {total, completed: 0, failed: 0, skipped: 0});
+        }
+    }
+
     onTaskComplete(info: TaskInfo): void {
         this.#finishTask(info, 'completed');
         this.#completed += 1;
@@ -123,6 +144,12 @@ export class DynamicRenderer implements Renderer {
     }
 
     #finishTask(info: TaskInfo, status: 'completed' | 'skipped' | 'failed'): void {
+        this.#subtaskCounts.delete(this.#taskKey(info));
+        const siblings = this.#subtaskCounts.get(String(info.parentId));
+        if (siblings) {
+            siblings[status] += 1;
+        }
+
         const isKept = info.depth === 0 || info.keepOnScreen || (status === 'failed' && !this.#errorDetails);
         if (this.#persistentMode && isKept) {
             this.#setTask(info, status);
@@ -248,6 +275,22 @@ export class DynamicRenderer implements Renderer {
         this.#draw(() => this.#output(this.#getFrame()));
     }
 
+    /** Such as `123 of 895 completed - 3 failed`, for a running task with subtasks. */
+    #getStatusLine(key: string): string | null {
+        const counts = this.#subtaskCounts.get(key);
+        if (!counts || counts.total === 0) {
+            return null;
+        }
+        const {total, completed, failed, skipped} = counts;
+        return [
+            chalk.green(total === undefined ? `${completed} completed` : `${completed} of ${total} completed`),
+            failed > 0 && chalk.red(`${failed} failed`),
+            skipped > 0 && chalk.yellow(`${skipped} skipped`)
+        ]
+            .filter(Boolean)
+            .join(chalk.gray(' - '));
+    }
+
     #getFrame(): string {
         const spinner = SPINNER_FRAMES[this.#frameIndex];
         const lines: string[] = [];
@@ -283,6 +326,10 @@ export class DynamicRenderer implements Renderer {
                 lines.push(chalk.gray(`${indent}  → ${task.output.split('\n')[0]}`));
             }
             children.get(key)?.forEach(addLines);
+            const statusLine = this.#getStatusLine(key);
+            if (statusLine) {
+                lines.push(`${indent}  ${statusLine}`);
+            }
         };
 
         // Subtasks whose parent has already completed come last
