@@ -5,7 +5,6 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {Readable} from 'node:stream';
 import {MigrateContext} from '@tryghost/mg-context';
-import AssetScraper from '@tryghost/mg-assetscraper-db';
 import {ui} from '@tryghost/pretty-cli';
 import ghostSource from '../sources/ghost.js';
 import command from '../commands/ghost.js';
@@ -507,30 +506,16 @@ describe('Ghost API context pipeline edge cases', () => {
         }
     });
 
-    it('labels asset progress by title, name or Ghost ID when an entity has no slug', async () => {
+    it('passes --assetConcurrency to the asset scraper', async () => {
         const fx = await setupGhost();
-        const entities = [
-            {get: () => '', data: {title: 'A title'}},
-            {get: () => '', data: {name: 'A name'}},
-            {get: () => '', data: {}, ghostId: 'a-ghost-id'}
-        ];
-        const forEach = mock.method(MigrateContext.prototype, 'forEachAuthor', async (callback: any) => {
-            for (const entity of entities) {
-                await callback(entity);
-            }
-        });
-        const processAssets = mock.method(AssetScraper.prototype, 'processAssets', async () => {});
         try {
-            ghostApi([ghostPost(1)]);
-            const context: any = {};
-            await ghostSource.getTaskRunner({...fx.options, zip: false, scrape: ['all']}).run(context);
-            assert.deepEqual(
-                processAssets.mock.calls.slice(-3).map(call => call.arguments[0]),
-                entities
+            await assert.rejects(
+                ghostSource
+                    .getTaskRunner({...fx.options, zip: false, scrape: ['assets'], assetConcurrency: 0})
+                    .run({} as any),
+                /`concurrency` must be a positive integer/
             );
         } finally {
-            forEach.mock.restore();
-            processAssets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
@@ -577,6 +562,7 @@ describe('Ghost API command', () => {
         command.setup(sywac);
         assert.ok(flags.includes('--url'));
         assert.ok(flags.includes('--report'));
+        assert.ok(flags.includes('--assetConcurrency'));
     });
 
     it('runs a migration, logging the summary and report', async () => {

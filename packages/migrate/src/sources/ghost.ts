@@ -5,14 +5,7 @@ import {randomUUID} from 'node:crypto';
 import type {Readable} from 'node:stream';
 import ghostAPI, {mapPost} from '@tryghost/mg-ghost-api';
 import {MigrateContext} from '@tryghost/mg-context';
-import type {
-    AuthorContext,
-    JsonObject,
-    MappingSummary,
-    PostContext,
-    SourceIngestion,
-    TagContext
-} from '@tryghost/mg-context';
+import type {JsonObject, MappingSummary, SourceIngestion} from '@tryghost/mg-context';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
@@ -20,15 +13,6 @@ import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
-
-/** A post, tag or author the asset scraper visits. */
-type AssetEntity = PostContext | TagContext | AuthorContext;
-
-/** MigrateContext's forEachPost / forEachTag / forEachAuthor, as the asset loop calls them by name. */
-type EntityIterator = (
-    callback: (entity: AssetEntity) => Promise<void>,
-    options?: {batchSize?: number}
-) => Promise<void>;
 
 /** Where the finished ZIP and report go in place of `--outputPath`, when a caller supplies one. */
 interface OutputStorage {
@@ -44,6 +28,7 @@ interface GhostSourceOptions {
     cache: boolean;
     report: boolean;
     postsPerFile: number;
+    assetConcurrency?: number;
     scrape: string[];
     batch: number;
     cacheName?: string;
@@ -112,6 +97,7 @@ const initialize = (options: Argv, {infoOnly = false}: {infoOnly?: boolean} = {}
                         allowAllDomains: true,
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure =>
                             ctx.migrateContext.recordDiagnostic('operation:warning', failure as unknown as JsonObject)
                     });
@@ -231,36 +217,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: GhostContext) => !ctx.allowScrape.assets,
-            task: (ctx: GhostContext, task) =>
-                task.newListr(
-                    [
-                        ['Posts', 'forEachPost', 'countPosts'] as const,
-                        ['Tags', 'forEachTag', 'countUsedTags'] as const,
-                        ['Authors', 'forEachAuthor', 'countUsedAuthors'] as const
-                    ].map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx, subtask) => {
-                            let processed = 0;
-                            try {
-                                const total = ctx.migrateContext.db.stmts[count].get()!.count;
-                                subtask.title = `${title} (${processed}/${total})`;
-                                await (ctx.migrateContext as unknown as Record<typeof iterate, EntityIterator>)[
-                                    iterate
-                                ](async entity => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper!.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                });
-                                subtask.output = null;
-                            } catch (error) {
-                                ctx.errors.push({message: 'Failed to fetch images via AssetScraper', error});
-                                throw error;
-                            }
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: GhostContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',
