@@ -53,6 +53,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `web`: Only scrape metadata from web pages
         - `assets`: Only download assets (images, media, files)
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--subscribeLink`** 
     - Provide a path that existing `/subscribe` anchors will link to e.g. `/join-us` or `#/portal/signup` (`#` characters need to be escaped with a `\`)
     - string - default: `#/portal/signup`
