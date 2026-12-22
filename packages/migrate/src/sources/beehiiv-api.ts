@@ -7,8 +7,8 @@ import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map} from '@tryghost/mg-beehiiv-api';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
@@ -63,24 +63,19 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: RunContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Discovering posts in ${options.id}`;
-                        await ingest(options.id, ctx.migrateContext, {
-                            key: options.key,
-                            replace: Boolean(options.rereadSource),
-                            onProgress: title => {
-                                task.output = title;
-                            }
-                        });
-                    } else {
-                        task.output = 'Reading stored beehiiv content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Discovering posts in ${options.id}`});
+                    await ingest(options.id, ctx.migrateContext, {
+                        key: options.key,
+                        replace: Boolean(options.rereadSource),
+                        onProgress: title => {
+                            task.update({output: title});
+                        }
+                    });
+                } else {
+                    task.update({output: 'Reading stored beehiiv content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -106,7 +101,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected beehiiv post was invalid. See the migration report.');
                 }
@@ -115,7 +110,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: RunContext) => !ctx.allowScrape.assets,
-            task: (ctx: RunContext, task) => ctx.assetScraper.processContext(ctx.migrateContext, task)
+            task: (ctx: RunContext) => ctx.assetScraper.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -211,7 +206,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;
