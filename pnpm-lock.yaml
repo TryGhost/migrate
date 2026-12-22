@@ -784,9 +784,9 @@ importers:
         specifier: 'catalog:'
         version: 1.4.10(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))
     devDependencies:
-      '@tryghost/listr-smart-renderer':
+      '@tryghost/mg-queue':
         specifier: workspace:*
-        version: link:../listr-smart-renderer
+        version: link:../mg-queue
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

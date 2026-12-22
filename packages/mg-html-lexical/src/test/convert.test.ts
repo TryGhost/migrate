@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
 import {convert} from '../index.js';
 
 describe('Convert', function () {
@@ -32,11 +32,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.equal(ctx.result.posts.length, 3);
 
@@ -83,11 +79,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.deepEqual(Object.keys(ctx.result.posts[0]), ['title', 'slug', 'lexical']);
         assert.deepEqual(Object.keys(ctx.result.posts[1]), ['title', 'slug']);
@@ -121,11 +113,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.deepEqual(Object.keys(ctx.result.posts[0]), ['title', 'slug', 'lexical']);
         assert.deepEqual(Object.keys(ctx.result.posts[1]), ['title', 'slug']);
@@ -152,11 +140,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.equal(ctx.result.data.posts.length, 1);
     });
@@ -185,11 +169,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.equal(ctx.result.db[0].data.posts.length, 1);
     });
@@ -215,11 +195,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         const post = ctx.result.posts[0];
         assert.equal(post.html, undefined);
@@ -271,12 +247,7 @@ describe('Convert', function () {
         };
         setImmediate(countTurns);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent',
-            concurrent: 1
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 1}).run(tasks);
         counting = false;
 
         assert.ok(turns >= 3, `expected at least one event-loop turn per post, saw ${turns}`);
@@ -303,11 +274,7 @@ describe('Convert', function () {
 
         const tasks = convert(ctx, false);
 
-        const taskRunner = makeTaskRunner(tasks, {
-            renderer: 'silent'
-        });
-
-        await taskRunner.run();
+        await new Queue({concurrency: 3}).run(tasks);
 
         assert.deepEqual(Object.keys(ctx.result.posts[0]), ['title', 'slug', 'lexical']);
         assert.equal(
