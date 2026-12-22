@@ -36,12 +36,39 @@ export interface AssetScraperOptions {
     /** Propagate storage/processing errors while keeping remote download failures optional. */
     strictErrors?: boolean;
     onFailure?: (failure: FailedDownload) => void;
+    /** Maximum assets `processContext` downloads at once. Default 5. */
+    concurrency?: number;
     baseUrl?: string;
     findOnlyMode?: boolean;
     domains?: string[];
     allowAllDomains?: boolean;
     blockedDomains?: (string | RegExp)[];
     processBase64Images?: boolean;
+}
+
+// ============================================================================
+// Migrate Context (from @tryghost/mg-context)
+// ============================================================================
+
+/** A post, tag or author, as `processContext` uses it. */
+export interface AssetEntity {
+    ghostId: string | null;
+    data: {title?: any; name?: any; slug?: any};
+    get(field: string): any;
+    set(field: string, value: any): any;
+    save(db: any): void;
+}
+
+type AssetEntityStream = (options?: {batchSize?: number}) => AsyncIterable<AssetEntity>;
+
+/** The parts of a MigrateContext that `processContext` uses. */
+export interface AssetEntityContext {
+    db: {
+        stmts: Record<'countPosts' | 'countUsedTags' | 'countUsedAuthors', {get(): any}>;
+    };
+    streamPosts: AssetEntityStream;
+    streamTags: AssetEntityStream;
+    streamAuthors: AssetEntityStream;
 }
 
 // ============================================================================

@@ -2,6 +2,7 @@
 import {parse, join, extname} from 'node:path';
 import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {setImmediate} from 'node:timers/promises';
 import errors from '@tryghost/errors';
 import {slugify} from '@tryghost/string';
 // Subtasks are created via task.newListr() instead of makeTaskRunner
@@ -10,7 +11,7 @@ import escapeStringRegexp from 'escape-string-regexp';
 import AssetCache from './AssetCache.js';
 import {needsConverting, convertImageBuffer, getFolderForMimeType, normalizePathSegment} from './utils.js';
 
-import type {ListrTask} from 'listr2';
+import type {Listr, ListrTask, ListrTaskWrapper} from 'listr2';
 import type {
     FileCache,
     AssetScraperOptions,
@@ -24,7 +25,9 @@ import type {
     NewsletterItem,
     DownloadResult,
     FailedDownload,
-    AssetCacheEntry
+    AssetCacheEntry,
+    AssetEntity,
+    AssetEntityContext
 } from './types.js';
 
 const DEFAULT_BLOCKED_DOMAINS: (string | RegExp)[] = [
@@ -46,6 +49,11 @@ const DEFAULT_BLOCKED_DOMAINS: (string | RegExp)[] = [
     new RegExp('^https?://(www\\.)?etsy\\.[a-z]{2,}'), // Etsy website, across all locales
     new RegExp('^https?://i\\.etsystatic\\.com') // Etsy images
 ];
+
+const CONTENT_FIELDS = ['html', 'lexical', 'codeinjection_head', 'codeinjection_foot'];
+
+// The smart renderer summarises longer lists, with its own numbering
+const MAX_LISTED_ENTITIES = 30;
 
 export default class AssetScraper {
     #fileCache: FileCache;
@@ -72,6 +80,8 @@ export default class AssetScraper {
     #retainFailures: boolean;
     #strictErrors: boolean;
     #onFailure?: (failure: FailedDownload) => void;
+    #concurrency: number;
+    #pendingWrites: Map<string, Promise<string>> = new Map();
 
     constructor(
         fileCache: FileCache,
@@ -82,6 +92,13 @@ export default class AssetScraper {
         this.#retainFailures = options.retainFailures ?? true;
         this.#strictErrors = options.strictErrors ?? false;
         this.#onFailure = options.onFailure;
+        this.#concurrency = options.concurrency ?? 5;
+
+        if (!Number.isSafeInteger(this.#concurrency) || this.#concurrency < 1) {
+            throw new errors.ValidationError({
+                message: 'AssetScraper `concurrency` must be a positive integer'
+            });
+        }
 
         this.#defaultOptions = {
             optimize: options.optimize ?? true
@@ -417,9 +434,23 @@ export default class AssetScraper {
 
         let imageOptions = Object.assign(assetFile, {optimize: this.#defaultOptions.optimize});
 
-        let newLocal = await this.#fileCache.writeContentFile(media.fileBuffer, imageOptions);
+        // Different URLs can resolve to the same file (e.g. its http and https versions), so queue writes per path.
+        // Paths are compared in lowercase because some file systems ignore case.
+        const writeKey = assetFile.outputPath.toLowerCase();
+        const previousWrite = this.#pendingWrites.get(writeKey);
+        const write = (async () => {
+            await previousWrite?.catch(() => {});
+            return this.#fileCache.writeContentFile(media.fileBuffer, imageOptions);
+        })();
+        this.#pendingWrites.set(writeKey, write);
 
-        return newLocal;
+        try {
+            return await write;
+        } finally {
+            if (this.#pendingWrites.get(writeKey) === write) {
+                this.#pendingWrites.delete(writeKey);
+            }
+        }
     }
 
     async storeBase64MediaLocally(media: MediaData | null): Promise<string | null> {
@@ -816,11 +847,9 @@ export default class AssetScraper {
 
             const absoluteSrc = await this.normalizeUrl(src);
 
-            // const result = await this.downloadExtractSave(src, content);
-            const result = await this.downloadExtractSave(absoluteSrc, content);
-
-            content = result.content;
-            const filePath = result.path;
+            // Only the path is used here. For cached assets, `result.content` already has one occurrence replaced, and
+            // replacing again would hit the next URL starting with this one (e.g. `photo.jpg` in `photo.jpg?w=300`).
+            const {path: filePath} = await this.downloadExtractSave(absoluteSrc, content);
 
             // Replace the newly inlined src in the content
             content = await this.replaceSrc(src, filePath, content);
@@ -866,9 +895,7 @@ export default class AssetScraper {
      * Fields not in the object's schema are silently skipped.
      */
     async processAssets(obj: {get(field: string): any; set(field: string, value: any): any}): Promise<void> {
-        const contentFields = ['html', 'lexical', 'codeinjection_head', 'codeinjection_foot'];
-
-        for (const field of contentFields) {
+        for (const field of CONTENT_FIELDS) {
             let value: string | null;
             try {
                 value = obj.get(field);
@@ -895,6 +922,267 @@ export default class AssetScraper {
             const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
             obj.set(key, this.localizeSrc(newSrc.path));
         }
+    }
+
+    /**
+     * Find the remote asset URLs `processAssets` would download for an object, without downloading them.
+     * Embedded data URIs and anything else that isn't an http(s) URL are left for `processAssets` to handle.
+     */
+    async #findAssetUrls(obj: {get(field: string): any}): Promise<string[]> {
+        const getString = (field: string): string => {
+            try {
+                const value = obj.get(field);
+                return typeof value === 'string' ? value : '';
+            } catch {
+                return ''; // Not in the object's schema
+            }
+        };
+
+        const found: string[] = [];
+        for (const field of CONTENT_FIELDS) {
+            found.push(...(await this.findMatchesInString(getString(field))));
+        }
+        found.push(...this.#keys.map(getString).filter(Boolean));
+
+        const urls = new Set<string>();
+        for (const src of found) {
+            const url = await this.normalizeUrl(src);
+            if (/^https?:\/\//i.test(url) && URL.canParse(url)) {
+                // Matches are slices that keep the whole content string in memory, so copy each one
+                urls.add(JSON.parse(JSON.stringify(url)));
+            }
+        }
+
+        return [...urls];
+    }
+
+    /**
+     * Process every post, tag and author in a MigrateContext, with a task for each one and the assets it is currently
+     * downloading listed beneath it. Return the result from a Listr task:
+     *
+     *     task: (ctx, task) => scraper.processContext(ctx.migrateContext, task)
+     *
+     * Up to `concurrency` assets download at once. A post's assets go first, and later posts use any spare downloads. If an asset can't be stored, or a
+     * post can't be saved, no new work starts and the error is only thrown once active work has finished, so callers
+     * can safely close their resources.
+     */
+    processContext(context: AssetEntityContext, task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+        const types = [
+            {label: 'Post', stream: 'streamPosts', total: context.db.stmts.countPosts.get()!.count},
+            {label: 'Tag', stream: 'streamTags', total: context.db.stmts.countUsedTags.get()!.count},
+            {label: 'Author', stream: 'streamAuthors', total: context.db.stmts.countUsedAuthors.get()!.count}
+        ] as const;
+        const total = types.reduce((sum, type) => sum + type.total, 0);
+
+        // Entities are read as tasks reach them, so memory doesn't grow with the size of the content
+        let openEntities = 0;
+        let order = 0;
+        let onAllClosed = () => {};
+        const closeEntity = () => {
+            openEntities -= 1;
+            if (openEntities === 0) {
+                onAllClosed();
+            }
+        };
+        const entities = (async function* () {
+            for (const {label, stream, total: typeTotal} of types) {
+                let index = 0;
+                for await (const entity of context[stream]({batchSize: 25})) {
+                    openEntities += 1;
+                    index += 1;
+                    order += 1;
+                    yield {label: `${index}/${typeTotal}: ${label}`, entity, order};
+                }
+                // Saving a post also saves its tags and authors, so finish all posts before changing those
+                if (openEntities > 0) {
+                    await new Promise<void>(resolve => {
+                        onAllClosed = resolve;
+                    });
+                }
+            }
+        })();
+
+        // After an error, wait for active work before passing it on
+        const active = new Set<Promise<void>>();
+        let stopped = false;
+        const stop = async (error: unknown): Promise<never> => {
+            stopped = true;
+            await Promise.allSettled(active);
+            throw error;
+        };
+        const track = async (work: Promise<void>): Promise<void> => {
+            active.add(work);
+            try {
+                await work.catch(stop);
+            } finally {
+                active.delete(work);
+            }
+        };
+
+        let freeDownloads = this.#concurrency;
+        const waiting: {entityOrder: number; start: () => void}[] = [];
+        const downloads = new Map<string, Promise<void>>();
+
+        /** Pass a finished download's slot to the earliest entity waiting for one. */
+        const releaseDownload = async (): Promise<void> => {
+            // Let the entity that just finished a download ask for its next one first
+            await setImmediate();
+            if (waiting.length === 0) {
+                freeDownloads += 1;
+                return;
+            }
+            const next = waiting.reduce((first, other) => (other.entityOrder < first.entityOrder ? other : first));
+            waiting.splice(waiting.indexOf(next), 1);
+            next.start();
+        };
+
+        /**
+         * Download a URL once a slot is free. Earlier entities go first, and later ones only use slots they leave free.
+         * Entities sharing an asset wait for the same download.
+         */
+        const download = (url: string, entityOrder: number, onStart: () => void): Promise<void> => {
+            const existing = downloads.get(url);
+            if (existing) {
+                return existing;
+            }
+
+            const work = (async () => {
+                if (freeDownloads > 0) {
+                    freeDownloads -= 1;
+                } else {
+                    await new Promise<void>(start => {
+                        waiting.push({entityOrder, start});
+                    });
+                }
+                try {
+                    if (!stopped) {
+                        onStart();
+                        await this.downloadExtractSave(url, '');
+                    }
+                } finally {
+                    downloads.delete(url);
+                    releaseDownload();
+                }
+            })();
+            downloads.set(url, work);
+            return work;
+        };
+
+        // Entities are updated one at a time, as those sharing an embedded image would write to the same file
+        let lastUpdate: Promise<void> = Promise.resolve();
+        const update = (entity: AssetEntity): Promise<void> => {
+            const work = lastUpdate.then(async () => {
+                if (!stopped) {
+                    await this.processAssets(entity);
+                    entity.save(context.db);
+                }
+            });
+            lastUpdate = work.catch(() => {});
+            return work;
+        };
+
+        // List every entity on small sites, but only the active ones on larger sites
+        const activeTasks = new Set<ListrTaskWrapper<any, any, any>['task']>();
+        const showEntities = () => {
+            if (total > MAX_LISTED_ENTITIES) {
+                task.task.subtasks = [...activeTasks];
+            }
+        };
+
+        const processNext = async (
+            entityTask: ListrTaskWrapper<any, any, any>
+        ): Promise<Listr<any, any, any> | void> => {
+            // Most entities need no downloads, so let the progress display update between them
+            entityTask.title = 'Waiting for active tasks to finish';
+            showEntities();
+            await setImmediate();
+            const next = stopped ? undefined : (await entities.next()).value;
+            if (!next) {
+                entityTask.skip();
+                return;
+            }
+
+            // Listr keeps every task until the run ends, so content is released once the entity is saved
+            let entity: AssetEntity | null = next.entity;
+            const entityOrder = next.order;
+            const name = [entity.data.title || entity.data.name, entity.data.slug].filter(Boolean).join(' - ');
+            const title = `${next.label}: ${(name || String(entity.ghostId)).replace(/\s+/g, ' ')}`;
+            entityTask.title = title;
+            activeTasks.add(entityTask.task);
+            showEntities();
+
+            const urls = await this.#findAssetUrls(entity);
+            const queue = urls
+                .filter(url => {
+                    const cached = this.#assetCache.findBySrc(url);
+                    return !cached?.localPath && !cached?.skip;
+                })
+                .map((url, index, {length}) => ({url, title: `${index + 1}/${length}: ${url}`}));
+
+            const finish = async () => {
+                try {
+                    await track(update(entity!));
+                    const failed = urls.filter(url => this.#assetCache.findBySrc(url)?.skip).length;
+                    if (failed) {
+                        entityTask.title = `${title} (${failed} failed)`;
+                    }
+                    if (!stopped) {
+                        entityTask.task.subtasks = [];
+                        activeTasks.delete(entityTask.task);
+                        showEntities();
+                    }
+                } finally {
+                    entity = null;
+                    urls.length = 0;
+                    closeEntity();
+                }
+            };
+
+            let lines = Math.min(this.#concurrency, queue.length);
+            if (lines === 0) {
+                await finish();
+                return;
+            }
+
+            // Each subtask is a line showing one download after another. Only list the ones that are downloading.
+            const showLine = (line: ListrTaskWrapper<any, any, any>, assetTitle: string) => {
+                line.title = assetTitle;
+                entityTask.task.subtasks = list.tasks.filter(({title: lineTitle}) => lineTitle);
+            };
+            const list: Listr<any, any, any> = entityTask.newListr(
+                Array.from({length: lines}, () => ({
+                    task: async (_ctx: unknown, line: ListrTaskWrapper<any, any, any>) => {
+                        showLine(line, '');
+                        try {
+                            for (let asset = queue.shift(); asset && !stopped; asset = queue.shift()) {
+                                const assetTitle = asset.title;
+                                await track(
+                                    download(asset.url, entityOrder, () => {
+                                        showLine(line, assetTitle);
+                                    })
+                                );
+                                showLine(line, '');
+                            }
+                        } finally {
+                            lines -= 1;
+                            if (lines === 0) {
+                                await finish();
+                            }
+                        }
+                    }
+                })),
+                {concurrent: true, exitOnError: true}
+            );
+            return list;
+        };
+
+        return task.newListr(
+            Array.from({length: total}, () => ({
+                task: (_ctx: unknown, entityTask: ListrTaskWrapper<any, any, any>) =>
+                    processNext(entityTask).catch(stop)
+            })),
+            {concurrent: this.#concurrency, exitOnError: true}
+        );
     }
 
     async doSettingsObject(settings: SettingsItem[]): Promise<void> {

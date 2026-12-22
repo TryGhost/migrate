@@ -1774,6 +1774,368 @@ describe('Asset Scraper', () => {
             assert.equal(fields.feature_image, null);
         });
     });
+
+    describe('processContext', () => {
+        const createEntity = (data: Record<string, any>) => ({
+            ghostId: 'abc123',
+            data,
+            saved: 0,
+            get(field: string) {
+                if (!(field in data)) {
+                    throw new Error(`Unknown field: ${field}`);
+                }
+                return data[field];
+            },
+            set(field: string, value: any) {
+                data[field] = value;
+            },
+            save() {
+                this.saved += 1;
+            }
+        });
+
+        type Entity = ReturnType<typeof createEntity>;
+
+        const createContext = ({
+            posts = [],
+            tags = [],
+            authors = []
+        }: {
+            posts?: Entity[];
+            tags?: Entity[];
+            authors?: Entity[];
+        }) => {
+            const stream = (entities: Entity[]) =>
+                async function* () {
+                    yield* entities;
+                };
+            const count = (entities: Entity[]) => ({get: () => ({count: entities.length})});
+            return {
+                db: {
+                    stmts: {countPosts: count(posts), countUsedTags: count(tags), countUsedAuthors: count(authors)}
+                },
+                streamPosts: stream(posts),
+                streamTags: stream(tags),
+                streamAuthors: stream(authors)
+            };
+        };
+
+        const createRunner = (scraper: AssetScraper, context: ReturnType<typeof createContext>) =>
+            makeTaskRunner(
+                {title: 'Download assets', task: (_ctx, task) => scraper.processContext(context, task)},
+                {renderer: 'silent', topLevel: true}
+            );
+
+        /** The visible titles under "Download assets", with each entity's active downloads. */
+        const getDisplay = (runner: ReturnType<typeof createRunner>) =>
+            (runner.tasks[0].subtasks ?? []).map(task => [
+                task.title,
+                ...(task.subtasks ?? []).map(line => line.title)
+            ]);
+
+        const wait = (ms: number) =>
+            new Promise(resolve => {
+                setTimeout(resolve, ms);
+            });
+
+        const img = (path: string) => `<img src="https://example.com${path}">`;
+
+        it('lists active downloads under each post, and removes them once it is saved', async () => {
+            const scraper = await createScraper({concurrency: 2});
+            for (const path of ['/1.jpg', '/2.jpg', '/3.jpg', '/feature.jpg']) {
+                nock('https://example.com').get(path).delay(50).reply(200, jpgImageBuffer);
+            }
+            const lorem = createEntity({
+                title: 'Lorem\n Ipsum',
+                slug: 'lorem-ipsum',
+                html: img('/1.jpg') + img('/2.jpg') + img('/3.jpg') + img('/1.jpg')
+            });
+            const dolor = createEntity({
+                title: 'Dolor',
+                slug: 'dolor',
+                feature_image: 'https://example.com/feature.jpg'
+            });
+            const runner = createRunner(scraper, createContext({posts: [lorem, dolor]}));
+
+            const running = runner.run();
+            await wait(25);
+            assert.deepEqual(getDisplay(runner), [
+                [
+                    '1/2: Post: Lorem Ipsum - lorem-ipsum',
+                    '1/3: https://example.com/1.jpg',
+                    '2/3: https://example.com/2.jpg'
+                ],
+                ['2/2: Post: Dolor - dolor']
+            ]);
+            await running;
+
+            assert.deepEqual(getDisplay(runner), [
+                ['1/2: Post: Lorem Ipsum - lorem-ipsum'],
+                ['2/2: Post: Dolor - dolor']
+            ]);
+            assert.ok(runner.tasks[0].subtasks.every(task => task.isCompleted()));
+            assert.equal(
+                lorem.data.html,
+                ['1', '2', '3', '1']
+                    .map(name => `<img src="__GHOST_URL__/content/images/example-com/${name}.jpg">`)
+                    .join('')
+            );
+            assert.equal(dolor.data.feature_image, '__GHOST_URL__/content/images/example-com/feature.jpg');
+            assert.deepEqual([lorem.saved, dolor.saved], [1, 1]);
+        });
+
+        it('labels tasks by title, name, slug or Ghost ID', async () => {
+            const scraper = await createScraper();
+            const posts = [{title: 'A title'}, {name: 'A name'}, {slug: 'a-slug'}, {}].map(createEntity);
+            const runner = createRunner(scraper, createContext({posts}));
+
+            await runner.run();
+
+            assert.deepEqual(getDisplay(runner), [
+                ['1/4: Post: A title'],
+                ['2/4: Post: A name'],
+                ['3/4: Post: a-slug'],
+                ['4/4: Post: abc123']
+            ]);
+        });
+
+        it('lists only active entities when there are many, numbered by type', async () => {
+            const scraper = await createScraper({concurrency: 2});
+            nock('https://example.com').get('/29.jpg').delay(50).reply(200, jpgImageBuffer);
+            nock('https://example.com').get('/30.jpg').delay(50).reply(200, jpgImageBuffer);
+            const posts = Array.from({length: 30}, (_, index) =>
+                createEntity({slug: `post-${index + 1}`, html: index < 28 ? '' : img(`/${index + 1}.jpg`)})
+            );
+            const tags = [createEntity({name: 'News', slug: 'news'})];
+            const runner = createRunner(scraper, createContext({posts, tags}));
+
+            const running = runner.run();
+            await new Promise<void>(resolve => {
+                const getRemoteMedia = scraper.getRemoteMedia.bind(scraper);
+                let started = 0;
+                scraper.getRemoteMedia = url => {
+                    started += 1;
+                    if (started === 2) {
+                        resolve();
+                    }
+                    return getRemoteMedia(url);
+                };
+            });
+            assert.deepEqual(getDisplay(runner), [
+                ['29/30: Post: post-29', '1/1: https://example.com/29.jpg'],
+                ['30/30: Post: post-30', '1/1: https://example.com/30.jpg']
+            ]);
+            await running;
+
+            assert.deepEqual(getDisplay(runner), []);
+            assert.ok([...posts, ...tags].every(({saved}) => saved === 1));
+        });
+
+        it('shares the concurrency limit between posts, and downloads a shared asset once', async () => {
+            const scraper = await createScraper({concurrency: 3});
+            let active = 0;
+            let maxActive = 0;
+            const requested: string[] = [];
+            const getRemoteMedia = scraper.getRemoteMedia.bind(scraper);
+            scraper.getRemoteMedia = async url => {
+                requested.push(url);
+                maxActive = Math.max(maxActive, ++active);
+                try {
+                    return await getRemoteMedia(url);
+                } finally {
+                    active -= 1;
+                }
+            };
+            const names = ['1', '2', '3', '4', '5'];
+            for (const path of ['/shared.jpg', ...names.flatMap(name => [`/${name}a.jpg`, `/${name}b.jpg`])]) {
+                nock('https://example.com').get(path).delay(20).reply(200, jpgImageBuffer);
+            }
+            const posts = names.map(name =>
+                createEntity({slug: name, html: img('/shared.jpg') + img(`/${name}a.jpg`) + img(`/${name}b.jpg`)})
+            );
+
+            await createRunner(scraper, createContext({posts})).run();
+
+            assert.equal(maxActive, 3);
+            assert.equal(requested.length, 11);
+            assert.equal(new Set(requested).size, 11);
+            for (const post of posts) {
+                assert.doesNotMatch(post.data.html, /https:/);
+            }
+            assert.deepEqual(scraper.failedDownloads, []);
+        });
+
+        it('downloads all of the assets in one post before those in the next, without leaving slots unused', async () => {
+            const scraper = await createScraper({concurrency: 3});
+            const requested: string[] = [];
+            scraper.getRemoteMedia = async url => {
+                requested.push(new URL(url).pathname);
+                await wait(10);
+                return {body: jpgImageBuffer, headers: {'content-type': 'image/jpeg'}, statusCode: 200};
+            };
+            const paths = [
+                ['/a1.jpg', '/a2.jpg', '/a3.jpg', '/a4.jpg', '/a5.jpg', '/a6.jpg', '/a7.jpg'],
+                ['/b1.jpg', '/b2.jpg', '/b3.jpg', '/b4.jpg'],
+                ['/c1.jpg']
+            ];
+            const posts = paths.map(names => createEntity({html: names.map(img).join('')}));
+
+            const running = createRunner(scraper, createContext({posts})).run();
+            await wait(5);
+            assert.deepEqual(requested, ['/a1.jpg', '/a2.jpg', '/a3.jpg']);
+            await running;
+
+            assert.deepEqual(requested, paths.flat());
+        });
+
+        it('finishes all posts before starting tags, then authors', async () => {
+            const scraper = await createScraper();
+            nock('https://example.com').get('/slow.jpg').delay(50).reply(200, jpgImageBuffer);
+            const order: string[] = [];
+            const create = (name: string, data: Record<string, any>) => {
+                const entity = createEntity({name, ...data});
+                entity.save = () => order.push(name);
+                const {get} = entity;
+                entity.get = field => {
+                    if (order.at(-1) !== `read ${name}`) {
+                        order.push(`read ${name}`);
+                    }
+                    return get(field);
+                };
+                return entity;
+            };
+            const runner = createRunner(
+                scraper,
+                createContext({
+                    posts: [create('post', {html: img('/slow.jpg')})],
+                    tags: [create('tag', {})],
+                    authors: [create('author', {})]
+                })
+            );
+
+            await runner.run();
+
+            assert.deepEqual(order, ['read post', 'post', 'read tag', 'tag', 'read author', 'author']);
+            assert.deepEqual(getDisplay(runner), [['1/1: Post: post'], ['1/1: Tag: tag'], ['1/1: Author: author']]);
+        });
+
+        it('counts failed downloads on the post, leaves their URLs, and does not retry them', async () => {
+            const scraper = await createScraper();
+            nock('https://example.com').get('/missing.jpg').reply(404, 'missing');
+            mockImage('/image.jpg');
+            const html = img('/missing.jpg') + img('/image.jpg');
+
+            for (let run = 0; run < 2; run++) {
+                const post = createEntity({html});
+                const runner = createRunner(scraper, createContext({posts: [post]}));
+                await runner.run();
+                assert.deepEqual(getDisplay(runner), [['1/1: Post: abc123 (1 failed)']]);
+                assert.equal(
+                    post.data.html,
+                    `${img('/missing.jpg')}<img src="__GHOST_URL__/content/images/example-com/image.jpg">`
+                );
+            }
+            assert.deepEqual(
+                scraper.failedDownloads.map(({url}) => url),
+                ['https://example.com/missing.jpg']
+            );
+        });
+
+        it('replaces URLs correctly when one URL is the start of another', async () => {
+            const scraper = await createScraper();
+            mockImage('/photo.jpg');
+            mockImage('/photo.jpg?w=300');
+            const post = createEntity({
+                html: '<a href="https://example.com/photo.jpg"><img src="https://example.com/photo.jpg?w=300"></a>'
+            });
+
+            await createRunner(scraper, createContext({posts: [post]})).run();
+
+            assert.equal(
+                post.data.html,
+                '<a href="__GHOST_URL__/content/images/example-com/photo.jpg"><img src="__GHOST_URL__/content/images/example-com/photo-w-300.jpg"></a>'
+            );
+        });
+
+        it('stops on a storage error, but only after active downloads finish', async () => {
+            const scraper = await createScraper({strictErrors: true, concurrency: 2});
+            const writes: string[] = [];
+            fileCache.writeContentFile = async (_data: Buffer, {filename, outputPath}: any) => {
+                if (filename.includes('broken')) {
+                    throw new Error('disk full');
+                }
+                await wait(100);
+                writes.push(filename);
+                return outputPath;
+            };
+            mockImage('/slow.jpg');
+            mockImage('/broken.jpg');
+            const unused = mockImage('/unused.jpg');
+            const posts = ['/slow.jpg', '/broken.jpg', '/unused.jpg'].map(path => createEntity({html: img(path)}));
+
+            try {
+                await assert.rejects(createRunner(scraper, createContext({posts})).run(), /disk full/);
+                assert.deepEqual(writes, ['example-com/slow.jpg']);
+                scraper.close();
+                await wait(20);
+                assert.equal(unused.isDone(), false);
+                assert.deepEqual(
+                    posts.map(({saved}) => saved),
+                    [0, 0, 0]
+                );
+            } finally {
+                nock.cleanAll();
+            }
+        });
+
+        it('stops when a post cannot be saved', async () => {
+            const scraper = await createScraper({concurrency: 1});
+            const posts = [createEntity({}), createEntity({})];
+            posts[0].save = () => {
+                throw new Error('database locked');
+            };
+
+            await assert.rejects(createRunner(scraper, createContext({posts})).run(), /database locked/);
+            assert.equal(posts[1].saved, 0);
+        });
+
+        it('does not write to the same file at the same time', async () => {
+            const scraper = await createScraper({
+                processBase64Images: true,
+                domains: ['http://example.com', 'https://example.com']
+            });
+            let writing = 0;
+            let writes = 0;
+            fileCache.writeContentFile = async (_data: Buffer, {outputPath}: any) => {
+                writing += 1;
+                assert.equal(writing, 1);
+                await wait(20);
+                writing -= 1;
+                writes += 1;
+                return outputPath;
+            };
+            nock('http://example.com').get('/image.jpg').reply(200, jpgImageBuffer);
+            mockImage('/image.jpg');
+            const remote = createEntity({html: `<img src="http://example.com/image.jpg">${img('/image.jpg')}`});
+            await createRunner(scraper, createContext({posts: [remote]})).run();
+            assert.equal(writes, 2);
+
+            const embedded = `<img src="data:image/jpeg;base64,${jpgImageBuffer.toString('base64')}">`;
+            const posts = [createEntity({html: embedded}), createEntity({html: embedded})];
+            await createRunner(scraper, createContext({posts})).run();
+            assert.equal(writes, 3);
+            for (const {data} of [remote, ...posts]) {
+                assert.doesNotMatch(data.html, /https?:|data:/);
+            }
+            assert.deepEqual(scraper.failedDownloads, []);
+        });
+
+        it('rejects an invalid concurrency', async () => {
+            for (const concurrency of [0, 1.5, NaN]) {
+                await assert.rejects(createScraper({concurrency}), /`concurrency` must be a positive integer/);
+            }
+        });
+    });
 });
 
 it('closes its asset cache idempotently', async () => {

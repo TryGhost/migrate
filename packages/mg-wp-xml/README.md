@@ -43,6 +43,7 @@ HTML replaces the old Lexical output stage. `--fallBackHTMLCard` has been remove
 | `--zip` | `true` | Create a Ghost import ZIP |
 | `--report` | `false` | Write a `.report.json`, or a `.failed-report.json` if the run fails |
 | `--scrape` | `all` | `all`, `web`, `assets`, or `none`; legacy `img`, `media`, and `files` aliases remain |
+| `--assetConcurrency` | `5` | Positive maximum assets to download at the same time |
 | `--drafts`, `--pages`, `--posts`, `--tags` | `true` | Select content; disabling tags retains categories |
 | `--cpt` | unset | Additional WordPress post types |
 | `--customTaxonomies` | unset | Additional taxonomies to import as tags |

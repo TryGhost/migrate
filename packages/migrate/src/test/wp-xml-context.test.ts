@@ -46,6 +46,7 @@ function closed(context: any) {
 describe('WordPress context pipeline', () => {
     it('registers HTML output, refresh, and chunk defaults', () => {
         assert.equal(command.defaults.postsPerFile, 2000);
+        assert.equal(command.defaults.assetConcurrency, 5);
         assert.equal(command.defaults.rereadSource, false);
         assert.equal(command.defaults.report, false);
         assert.equal(command.defaults.removeDuplicateFeatureImage, true);
@@ -293,15 +294,10 @@ describe('WordPress context pipeline', () => {
             );
             const assets: any = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
-                assets.subtasks.map((subtask: any) => subtask.title.replace(/ \(.*/, '')),
-                ['Posts', 'Tags', 'Authors']
+                assets.subtasks.map((subtask: any) => subtask.title.split(': ', 2).join(' ')),
+                ['1/2 Post', '2/2 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
             );
-            for (const subtask of assets.subtasks) {
-                const [, done, total] = subtask.title.match(/\((\d+)\/(\d+)\)$/);
-                assert.equal(done, total);
-                assert.equal(subtask.output, null);
-            }
-            assert.equal(assets.subtasks[0].title, 'Posts (2/2)');
+            assert.ok(assets.subtasks.every((subtask: any) => subtask.isCompleted() && !subtask.hasSubtasks()));
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
             const meta = result.data.posts_meta.find((row: any) => row.post_id === result.data.posts[0].id);
             assert.equal(meta.meta_title, 'Scraped title');
@@ -314,6 +310,54 @@ describe('WordPress context pipeline', () => {
         } finally {
             nock.cleanAll();
             nock.enableNetConnect();
+            await rm(fx.directory, {recursive: true, force: true});
+        }
+    });
+
+    it('downloads assets from all posts with the chosen concurrency, and rejects an invalid one', async () => {
+        const image = (id: string) =>
+            `<item><wp:post_id>${id}</wp:post_id><title>Title ${id}</title><wp:post_name>post-${id}</wp:post_name><link>https://example.com/post-${id}/</link><wp:post_type>post</wp:post_type><wp:status>publish</wp:status><pubDate>2024-01-01T00:00:00Z</pubDate><content:encoded><![CDATA[<p><img src="https://example.com/${id}.jpg"><img src="https://example.com/shared.jpg"></p>]]></content:encoded></item>`;
+        const fx = await setup(xml(image('1') + image('2') + image('3')));
+        let active = 0;
+        let maxActive = 0;
+        const requested: string[] = [];
+        const fetched = mock.method(AssetScraper.prototype, 'getRemoteMedia', async (url: string) => {
+            requested.push(url);
+            maxActive = Math.max(maxActive, ++active);
+            await new Promise(resolve => {
+                setTimeout(resolve, 20);
+            });
+            active -= 1;
+            return {
+                body: Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1'),
+                headers: {'content-type': 'image/gif'},
+                statusCode: 200
+            };
+        });
+        try {
+            const options = {...fx.options, zip: false, scrape: ['assets']};
+            const context: any = {};
+            await source.getTaskRunner({...options, assetConcurrency: 2}).run(context);
+            assert.equal(maxActive, 2);
+            assert.deepEqual(requested.sort(), [
+                'https://example.com/1.jpg',
+                'https://example.com/2.jpg',
+                'https://example.com/3.jpg',
+                'https://example.com/shared.jpg'
+            ]);
+            const {data} = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
+            for (const post of data.posts) {
+                assert.equal(post.html.match(/__GHOST_URL__\/content\/images\//g).length, 2);
+                assert.doesNotMatch(post.html, /https:\/\/example\.com/);
+            }
+            for (const assetConcurrency of [0, 1.5]) {
+                await assert.rejects(
+                    source.getTaskRunner({...options, assetConcurrency}).run({} as any),
+                    /`concurrency` must be a positive integer/
+                );
+            }
+        } finally {
+            fetched.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
@@ -689,33 +733,6 @@ describe('WordPress context pipeline edge cases', () => {
         } finally {
             nock.cleanAll();
             nock.enableNetConnect();
-            await rm(fx.directory, {recursive: true, force: true});
-        }
-    });
-
-    it('labels asset progress by title, name or Ghost ID when an entity has no slug', async () => {
-        const fx = await setup(xml(item('1')));
-        const entities = [
-            {get: () => '', data: {title: 'A title'}},
-            {get: () => '', data: {name: 'A name'}},
-            {get: () => '', data: {}, ghostId: 'a-ghost-id'}
-        ];
-        const forEach = mock.method(MigrateContext.prototype, 'forEachAuthor', async (callback: any) => {
-            for (const entity of entities) {
-                await callback(entity);
-            }
-        });
-        const processAssets = mock.method(AssetScraper.prototype, 'processAssets', async () => {});
-        try {
-            const context: any = {};
-            await source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']}).run(context);
-            assert.deepEqual(
-                processAssets.mock.calls.slice(-3).map(call => call.arguments[0]),
-                entities
-            );
-        } finally {
-            forEach.mock.restore();
-            processAssets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });
