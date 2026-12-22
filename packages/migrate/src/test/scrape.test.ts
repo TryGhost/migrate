@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {describe, it, mock} from 'node:test';
 import nock from 'nock';
 import MgWebScraper from '@tryghost/mg-webscraper';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
 import {scrapeConfig, postProcessor} from '../sources/substack.js';
 
 // Create a mock FileCache with only the methods needed for this test
@@ -48,11 +48,8 @@ describe('Web Scrap Config & Post Processor', function () {
         const webScraper = new MgWebScraper(ctx.fileCache, scrapeConfig, postProcessor);
 
         const tasks = webScraper.hydrate(ctx);
-        const runner = makeTaskRunner(tasks, {
-            concurrent: 1,
-            renderer: 'silent'
-        });
-        await runner.run(ctx);
+        const {errors} = await new Queue({concurrency: 1}).run(tasks);
+        assert.deepEqual(errors, []);
 
         const scrapedData = ctx.result.posts[0].data;
 
@@ -125,11 +122,8 @@ describe('Web Scrap Config & Post Processor', function () {
         const webScraper = new MgWebScraper(ctx.fileCache, scrapeConfig, postProcessor);
 
         const tasks = webScraper.hydrate(ctx);
-        const runner = makeTaskRunner(tasks, {
-            concurrent: 1,
-            renderer: 'silent'
-        });
-        await runner.run(ctx);
+        const {errors} = await new Queue({concurrency: 1}).run(tasks);
+        assert.deepEqual(errors, []);
 
         const scrapedData = ctx.result.posts[0].data;
 
@@ -201,11 +195,8 @@ describe('Web Scrap Config & Post Processor', function () {
         const webScraper = new MgWebScraper(ctx.fileCache, scrapeConfig, postProcessor);
 
         const tasks = webScraper.hydrate(ctx);
-        const runner = makeTaskRunner(tasks, {
-            concurrent: 1,
-            renderer: 'silent'
-        });
-        await runner.run(ctx);
+        const {errors} = await new Queue({concurrency: 1}).run(tasks);
+        assert.deepEqual(errors, []);
 
         const scrapedData = ctx.result.posts[0].data;
 

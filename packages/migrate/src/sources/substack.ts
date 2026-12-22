@@ -12,8 +12,8 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, applyScrapedData, postUrl} from '@tryghost/mg-substack';
 import type {ScrapedData, ScrapedRelation, SubstackOptions} from '@tryghost/mg-substack';
 import {slugify} from '@tryghost/string';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 /** The CLI options this runner reads; the rest pass through to mg-substack. */
@@ -35,7 +35,7 @@ interface SourceOptions extends SubstackOptions {
     outputStorage?: OutputStorage;
 }
 
-/** What the runner's tasks keep on the listr context. */
+/** What the runner's tasks keep on the shared context. */
 interface SubstackContext extends RunContext {
     options: SourceOptions;
     fileCache: InstanceType<typeof fsUtils.FileCache>;
@@ -48,7 +48,7 @@ interface SubstackContext extends RunContext {
     linkFixer: MgLinkFixer;
 }
 
-/** A listr task wrapper, as each task receives it. */
+/** A task's progress, as each task receives it. */
 type TaskWrapper = Parameters<Task['task']>[1];
 
 /** Remote storage for the finished ZIP and report, as the caller passes it in. */
@@ -323,18 +323,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: SubstackContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.pathToZip}`;
-                        await ingest(options.pathToZip, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Substack content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.pathToZip}`});
+                    await ingest(options.pathToZip, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Substack content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -360,7 +355,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Substack post was invalid. See the migration report.');
                 }
@@ -379,7 +374,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         JSON.parse(ctx.migrateContext.sources.get('post', post.lookupKey!)!.content),
                         options.url
                     );
-                    subtask.output = url;
+                    subtask.update({output: url});
                     let response;
                     try {
                         response = await ctx.webScraper.scrapeUrl(
@@ -404,34 +399,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     const processed = postProcessor({...response.responseData}, {html: post.get('html')}, options);
                     applyScrapedData(post, processed, ctx.migrateContext, options);
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = (ctx.migrateContext.db.stmts.countPosts.get() as {count: number}).count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async post => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, task, scrape);
             }
         },
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: SubstackContext) => !ctx.allowScrape.assets,
-            task: (ctx: SubstackContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: SubstackContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -526,7 +500,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;
