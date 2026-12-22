@@ -6,8 +6,9 @@ import {afterEach, beforeEach, it} from 'node:test';
 import {MigrateContext, TagContext, AuthorContext} from '@tryghost/mg-context';
 import AssetScraper from '@tryghost/mg-assetscraper-db';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import ghostSource from '../sources/ghost.js';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
+import {createRecorder} from './helpers/record-runner.js';
 
 const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1');
 const local = (name: string) => `__GHOST_URL__/content/images/example-com/${name}.gif`;
@@ -58,9 +59,14 @@ async function addPosts() {
 
 async function runAssets() {
     const task = ghostSource.getFullTaskList({}).find(step => step.title === 'Fetch images via AssetScraper')!;
-    const runner = makeTaskRunner([task], {renderer: 'silent', topLevel: true});
-    await runner.run({migrateContext: context, allowScrape: {assets: true}, errors: [], assetScraper});
-    return runner.tasks[0];
+    const {renderer, tasks} = createRecorder();
+    await makeTaskRunner([task], {renderer}).run({
+        migrateContext: context,
+        allowScrape: {assets: true},
+        errors: [],
+        assetScraper
+    });
+    return tasks[0];
 }
 
 it('shows a task for each used post, tag and author, and saves their assets', async () => {
@@ -74,7 +80,7 @@ it('shows a task for each used post, tag and author, and saves their assets', as
         task.subtasks.map(({title}) => title),
         ['1/2: Post: post', '2/2: Post: page', '1/1: Tag: News - news', '1/1: Author: Writer - writer']
     );
-    assert.ok(task.subtasks.every(subtask => subtask.isCompleted()));
+    assert.ok(task.subtasks.every(subtask => subtask.status === 'completed'));
     const posts = await context.getAllPosts();
     assert.deepEqual(
         posts.map((post: any) => post.get('html')),
@@ -87,7 +93,7 @@ it('shows a task for each used post, tag and author, and saves their assets', as
 it('completes when there is no content', async () => {
     const task = await runAssets();
 
-    assert.ok(task.isCompleted());
+    assert.equal(task.status, 'completed');
     assert.deepEqual(task.subtasks, []);
 });
 

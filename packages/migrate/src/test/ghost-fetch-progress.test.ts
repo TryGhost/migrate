@@ -2,24 +2,14 @@ import assert from 'node:assert/strict';
 import {it, mock} from 'node:test';
 import {MigrateContext} from '@tryghost/mg-context';
 import ghostAPI from '@tryghost/mg-ghost-api';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import ghostSource from '../sources/ghost.js';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
+import {createRecorder} from './helpers/record-runner.js';
 
 function fetchRunner(options: Record<string, unknown>) {
-    const rendered: any[] = [];
-    class RecordingRenderer {
-        static nonTTY = true;
-        constructor(tasks: unknown) {
-            rendered.push(tasks);
-        }
-        render() {}
-        end() {}
-    }
-    const task = ghostSource
-        .getFullTaskList({...options, renderer: RecordingRenderer as any})
-        .find(step => step.title === 'Fetching content')!;
-    const runner = makeTaskRunner([task], {renderer: RecordingRenderer as any, topLevel: true});
-    return {runner, rendered};
+    const {renderer, tasks} = createRecorder();
+    const task = ghostSource.getFullTaskList(options).find(step => step.title === 'Fetching content')!;
+    return {...makeTaskRunner([task], {renderer}), tasks};
 }
 
 it('shows one fetching task, hides page-task rendering, and clears successful progress', async () => {
@@ -31,7 +21,7 @@ it('shows one fetching task, hides page-task rendering, and clears successful pr
         const context: any = new MigrateContext({storage: 'memory'});
         await context.init();
         const options = {url: 'https://example.com', batch};
-        const {runner, rendered} = fetchRunner(options);
+        const runner = fetchRunner(options);
         const total = batch > 0 ? 1 : jobs;
         const change = mock.method(ghostAPI.fetch, 'tasks', async () => {
             assert.equal(runner.tasks[0].output, 'Discovering content');
@@ -45,11 +35,10 @@ it('shows one fetching task, hides page-task rendering, and clears successful pr
         });
         try {
             await runner.run({migrateContext: context, options, errors: []});
-            assert.equal(rendered.length, 1);
-            assert.equal(rendered[0].length, 1);
+            assert.equal(runner.tasks.length, 1);
             assert.equal(runner.tasks[0].title, 'Fetching content');
-            assert.equal(runner.tasks[0].isCompleted(), true);
-            assert.equal(runner.tasks[0].hasSubtasks(), false);
+            assert.equal(runner.tasks[0].status, 'completed');
+            assert.deepEqual(runner.tasks[0].subtasks, []);
             assert.equal(runner.tasks[0].output, null);
             assert.equal(context.sources.hasCompletedIngestion, true);
             assert.equal(context.sources.count(), total);
@@ -71,7 +60,7 @@ it('keeps fetch failure details visible and preserves previously completed sourc
         stage.put({kind: 'post', key: 'original', content: 'original', format: 'text'});
     });
     const options = {url: 'https://example.com', batch: 0, rereadSource: true};
-    const {runner, rendered} = fetchRunner(options);
+    const runner = fetchRunner(options);
     const failure = new Error('Fetching posts, page 2 failed');
     const change = mock.method(ghostAPI.fetch, 'tasks', async () => [
         {
@@ -85,9 +74,8 @@ it('keeps fetch failure details visible and preserves previously completed sourc
     const ctx: any = {migrateContext: context, options, hasStoredSource: true, errors: []};
     try {
         await assert.rejects(runner.run(ctx), error => error === failure);
-        assert.equal(rendered.length, 1);
         assert.equal(runner.tasks[0].title, 'Fetching content');
-        assert.equal(runner.tasks[0].hasFailed(), true);
+        assert.equal(runner.tasks[0].status, 'failed');
         assert.equal(runner.tasks[0].output, failure.message);
         assert.equal(context.sources.count(), 1);
         assert.equal(context.sources.get('post', 'original').content, 'original');

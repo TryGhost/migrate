@@ -9,7 +9,8 @@ import type {JsonObject, MappingSummary, SourceIngestion} from '@tryghost/mg-con
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -35,7 +36,7 @@ interface GhostSourceOptions {
     [key: string]: any;
 }
 
-/** What the Ghost tasks store on the listr context as they run. */
+/** What the Ghost tasks store on the shared context as they run. */
 interface GhostContext extends RunContext {
     options: GhostSourceOptions;
     allowScrape: {all: boolean; assets: boolean};
@@ -106,10 +107,10 @@ const initialize = (options: Argv, {infoOnly = false}: {infoOnly?: boolean} = {}
                 ctx.linkFixer = new MgLinkFixer();
             }
 
-            task.output = `Workspace initialized at ${ctx.fileCache.cacheDir}`;
+            task.update({output: `Workspace initialized at ${ctx.fileCache.cacheDir}`});
 
             if (options.batch > 0) {
-                task.title += ` batch ${ctx.fileCache.batchName}`;
+                task.update({title: `Initializing Workspace batch ${ctx.fileCache.batchName}`});
             }
         }
     };
@@ -163,7 +164,7 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
             skip: (ctx: GhostContext) => ctx.hasStoredSource && !options.rereadSource,
             task: async (ctx: GhostContext, task) => {
                 try {
-                    task.output = 'Discovering content';
+                    task.update({output: 'Discovering content'});
                     await ctx.migrateContext.sources.ingest(
                         {replace: Boolean(options.rereadSource), metadata: {adapter: 'ghost-api', url: options.url}},
                         async (stage: SourceIngestion) => {
@@ -172,18 +173,21 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
                             if (options.batch > 0) {
                                 tasks = [tasks[options.batch - 1]];
                             }
-                            task.output = `Fetching ${tasks.length} content batches`;
-                            await makeTaskRunner(tasks, {
-                                ...options,
-                                exitOnError: true,
-                                renderer: 'silent',
-                                verbose: false
-                            }).run(ingestionContext);
+                            task.update({output: `Fetching ${tasks.length} content batches`});
+                            const queue = new Queue({concurrency: 3, exitOnError: true});
+                            const {errors} = await queue.run(
+                                tasks.map(({title, task: fetchBatch}) => ({
+                                    title,
+                                    task: () => fetchBatch(ingestionContext)
+                                }))
+                            );
+                            if (errors.length > 0) {
+                                throw errors[0].error;
+                            }
                         }
                     );
-                    task.output = null;
+                    task.update({output: null});
                 } catch (error) {
-                    task.output = (error as Error).message;
                     ctx.errors.push({message: 'Failed to get content from Ghost API', error});
                     throw error;
                 }
@@ -211,13 +215,13 @@ const getFullTaskList = (suppliedOptions: Argv): Task[] => {
                     }
                 });
                 ctx.summary = {selected: imported, imported, skipped: 0};
-                task.output = `${imported} imported`;
+                task.update({output: `${imported} imported`});
             }
         },
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: GhostContext) => !ctx.allowScrape.assets,
-            task: (ctx: GhostContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: GhostContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -329,7 +333,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         tasks = getFullTaskList(options);
     }
 
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;
