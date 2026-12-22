@@ -1497,14 +1497,20 @@ describe('Asset Scraper', () => {
             const scraper = new AssetScraper(fileCache, {allowAllDomains: true}, ghostJsonFixture);
             await scraper.init();
 
-            const tasks = scraper.getTasks();
+            const taskRunner = makeTaskRunner(scraper.getTasks(), {renderer: 'silent', topLevel: true});
+            // Only the task titles matter here
+            scraper.downloadExtractSave = async (src, content) => ({path: src, content});
+            await taskRunner.run();
 
-            // Should have tasks for posts, posts_meta, tags, users, settings, custom_theme_settings, snippets, newsletters
-            assert.equal(tasks.length, 8);
-            assert.equal(tasks[0].title, 'Posts');
-            assert.equal(tasks[2].title, 'Tags');
-            assert.equal(tasks[3].title, 'Users');
-            assert.equal(tasks[4].title, 'Settings');
+            assert.deepEqual(
+                taskRunner.tasks.map(({title}) => title),
+                ['Assets']
+            );
+            const titles = taskRunner.tasks[0].subtasks.map(({title}) => title);
+            for (const type of ['Post', 'Tag', 'Author']) {
+                assert.ok(titles.some(title => title?.includes(`: ${type}: `)));
+            }
+            assert.ok(titles.includes('Site settings'));
         });
 
         it('Throws for invalid Ghost export structure', async () => {
@@ -2128,6 +2134,27 @@ describe('Asset Scraper', () => {
                 assert.doesNotMatch(data.html, /https?:|data:/);
             }
             assert.deepEqual(scraper.failedDownloads, []);
+        });
+
+        it('lists assets once without downloading or saving in `findOnlyMode`', async () => {
+            const scraper = await createScraper({findOnlyMode: true});
+            scraper.getRemoteMedia = () => assert.fail('Should not download');
+            const html = img('/image.jpg') + img('/image.jpg');
+            const posts = [
+                createEntity({html, feature_image: 'https://example.com/feature.jpg'}),
+                createEntity({html})
+            ];
+
+            await createRunner(scraper, createContext({posts})).run();
+
+            assert.deepEqual(scraper.foundItems, ['https://example.com/image.jpg', 'https://example.com/feature.jpg']);
+            assert.deepEqual(
+                posts.map(({data, saved}) => [data.html, saved]),
+                [
+                    [html, 0],
+                    [html, 0]
+                ]
+            );
         });
 
         it('rejects an invalid concurrency', async () => {

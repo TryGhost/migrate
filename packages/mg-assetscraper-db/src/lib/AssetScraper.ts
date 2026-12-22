@@ -26,7 +26,6 @@ import type {
     DownloadResult,
     FailedDownload,
     AssetCacheEntry,
-    AssetEntity,
     AssetEntityContext
 } from './types.js';
 
@@ -50,10 +49,42 @@ const DEFAULT_BLOCKED_DOMAINS: (string | RegExp)[] = [
     new RegExp('^https?://i\\.etsystatic\\.com') // Etsy images
 ];
 
-const CONTENT_FIELDS = ['html', 'lexical', 'codeinjection_head', 'codeinjection_foot'];
+const CONTENT_FIELDS = ['html', 'lexical', 'mobiledoc', 'codeinjection_head', 'codeinjection_foot'];
+
+const GHOST_URL = '__GHOST_URL__';
+
+// Files on the Ghost site itself. Other uses of the placeholder are links to pages.
+const GHOST_FILE_REGEX =
+    /__GHOST_URL__\/content\/(?:images|media|files)\/.+?(?=["')<\\\s]|&quot;|,(?:\s|https?:|__GHOST_URL__)|,?$)/gim;
 
 // The smart renderer summarises longer lists, with its own numbering
-const MAX_LISTED_ENTITIES = 30;
+const MAX_LISTED_ITEMS = 30;
+
+/** A value that can hold assets: content to search for URLs, or a single asset URL. */
+interface AssetField {
+    isContent: boolean;
+    get(): any;
+    set(value: string): void;
+}
+
+/** Something with its own task, such as a post. */
+interface AssetItem {
+    name: string;
+    fields: AssetField[];
+    save(): void;
+}
+
+interface AssetGroup {
+    /** Shown before each item's name, with its number. Items in groups without one only show their name. */
+    label?: string;
+    total: number;
+    items(): Iterable<AssetItem> | AsyncIterable<AssetItem>;
+}
+
+const getItemName = (data: {title?: any; name?: any; slug?: any}, id: unknown): string => {
+    const name = [data.title || data.name, data.slug].filter(Boolean).join(' - ');
+    return (name || String(id)).replace(/\s+/g, ' ');
+};
 
 export default class AssetScraper {
     #fileCache: FileCache;
@@ -83,11 +114,18 @@ export default class AssetScraper {
     #concurrency: number;
     #pendingWrites: Map<string, Promise<string>> = new Map();
 
+    /** Scrape a Ghost JSON export file, with `processJson`. */
+    constructor(fileCache: FileCache, jsonPath: string, options?: AssetScraperOptions);
+    constructor(fileCache: FileCache, options?: AssetScraperOptions, ctxOrJsonPath?: AssetScraperContext | string);
     constructor(
         fileCache: FileCache,
-        options: AssetScraperOptions = {},
-        ctxOrJsonPath: AssetScraperContext | string = {}
+        optionsOrJsonPath: AssetScraperOptions | string = {},
+        optionsOrCtx: AssetScraperOptions | AssetScraperContext | string = {}
     ) {
+        const jsonPathFirst = typeof optionsOrJsonPath === 'string';
+        const options = (jsonPathFirst ? optionsOrCtx : optionsOrJsonPath) as AssetScraperOptions;
+        const ctxOrJsonPath = (jsonPathFirst ? optionsOrJsonPath : optionsOrCtx) as AssetScraperContext | string;
+
         this.#fileCache = fileCache;
         this.#retainFailures = options.retainFailures ?? true;
         this.#strictErrors = options.strictErrors ?? false;
@@ -104,15 +142,21 @@ export default class AssetScraper {
             optimize: options.optimize ?? true
         };
 
-        // Set the  base URL, but also trim thr trailing slash
-        this.#baseUrl = options.baseUrl ? options.baseUrl.replace(/\/$/, '') : false;
+        // Set the base URL, but also trim the trailing slash
+        this.#baseUrl = options.baseUrl ? options.baseUrl.replace(/\/+$/, '') : false;
+        if (this.#baseUrl && !(/^https?:\/\//i.test(this.#baseUrl) && URL.canParse(this.#baseUrl))) {
+            throw new errors.ValidationError({
+                message: 'AssetScraper `baseUrl` must be a full URL, such as `https://example.com`'
+            });
+        }
+
         this.#findOnlyMode = options?.findOnlyMode ?? false;
         this.#allowedDomains = options?.domains ?? [];
         this.#allowAllDomains = options?.allowAllDomains ?? false;
 
-        if (this.#allowedDomains.length === 0 && !this.#allowAllDomains) {
+        if (this.#allowedDomains.length === 0 && !this.#allowAllDomains && !this.#baseUrl) {
             throw new errors.ValidationError({
-                message: 'AssetScraper requires either `domains` or `allowAllDomains: true`'
+                message: 'AssetScraper requires either `domains`, `baseUrl` or `allowAllDomains: true`'
             });
         }
 
@@ -489,7 +533,7 @@ export default class AssetScraper {
 
     localizeSrc(src: string) {
         if (src.startsWith('/content/')) {
-            src = join('__GHOST_URL__', src);
+            src = join(GHOST_URL, src);
         }
 
         return src;
@@ -631,6 +675,30 @@ export default class AssetScraper {
             return this.findAllUrlsExceptBlocked(content);
         }
         return this.findUrlsFromAllowedDomains(content);
+    }
+
+    /** Find the Ghost site's own files. Without a URL to fetch them from, they're left as they are. */
+    #findGhostFiles(content: string): string[] {
+        return this.#baseUrl ? (content.match(GHOST_FILE_REGEX) ?? []) : [];
+    }
+
+    async #inlineGhostFiles(content: string): Promise<string> {
+        const newSrcs = new Map<string, string>();
+        for (const src of new Set(this.#findGhostFiles(content))) {
+            if (this.#findOnlyMode) {
+                this.#foundItems.push(src);
+                continue;
+            }
+
+            const absoluteSrc = await this.normalizeUrl(src);
+            const {path: newSrc} = await this.downloadExtractSave(absoluteSrc, '');
+            if (newSrc !== absoluteSrc) {
+                newSrcs.set(src, this.localizeSrc(newSrc));
+            }
+        }
+
+        // Replace them in one go, as a new path can be the same as another file's old one
+        return newSrcs.size > 0 ? content.replace(GHOST_FILE_REGEX, src => newSrcs.get(src) ?? src) : content;
     }
 
     private findUrlsFromAllowedDomains(content: string): string[] {
@@ -801,8 +869,8 @@ export default class AssetScraper {
 
     async normalizeUrl(src: string): Promise<string> {
         // Replace the Ghost URL placeholder with the actual URL
-        if (src.includes('__GHOST_URL__') && this.#baseUrl && typeof this.#baseUrl === 'string') {
-            src = src.replace('__GHOST_URL__', this.#baseUrl);
+        if (this.#baseUrl) {
+            src = src.replace(GHOST_URL, this.#baseUrl);
         }
 
         // If UTL is like `//example.com`, add `https:` to the start
@@ -819,6 +887,9 @@ export default class AssetScraper {
     }
 
     async inlineContent(content: string): Promise<string> {
+        // Do this first, as every other asset is replaced with a `__GHOST_URL__` path
+        content = await this.#inlineGhostFiles(content);
+
         // Process base64 images first if enabled
         if (this.#processBase64Images) {
             const base64Matches = await this.findBase64ImagesInString(content);
@@ -859,32 +930,7 @@ export default class AssetScraper {
     }
 
     async inlinePostTagUserObject(post: GhostContentObject): Promise<void> {
-        if (post.lexical) {
-            post.lexical = await this.inlineContent(post.lexical);
-        }
-
-        if (post.html) {
-            post.html = await this.inlineContent(post.html);
-        }
-
-        if (post.codeinjection_head) {
-            post.codeinjection_head = await this.inlineContent(post.codeinjection_head);
-        }
-
-        if (post.codeinjection_foot) {
-            post.codeinjection_foot = await this.inlineContent(post.codeinjection_foot);
-        }
-
-        for (const item of this.#keys) {
-            const value = post[item];
-            if (!value || typeof value !== 'string') {
-                continue;
-            }
-
-            const absoluteSrc = await this.normalizeUrl(value);
-            const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
-            post[item] = this.localizeSrc(newSrc.path);
-        }
+        await this.#processFields(this.#getRowFields(post));
     }
 
     /**
@@ -895,61 +941,105 @@ export default class AssetScraper {
      * Fields not in the object's schema are silently skipped.
      */
     async processAssets(obj: {get(field: string): any; set(field: string, value: any): any}): Promise<void> {
-        for (const field of CONTENT_FIELDS) {
-            let value: string | null;
-            try {
-                value = obj.get(field);
-            } catch {
-                continue;
+        await this.#processFields(this.#getFields(obj));
+    }
+
+    #getFields(obj: {get(field: string): any; set(field: string, value: any): any}): AssetField[] {
+        const toField = (name: string, isContent: boolean): AssetField => ({
+            isContent,
+            get: () => {
+                try {
+                    return obj.get(name);
+                } catch {
+                    return null; // Not in the object's schema
+                }
+            },
+            set: value => obj.set(name, value)
+        });
+
+        return [...CONTENT_FIELDS.map(name => toField(name, true)), ...this.#keys.map(name => toField(name, false))];
+    }
+
+    #getRowFields(row: Record<string, any>): AssetField[] {
+        return this.#getFields({
+            get: field => row[field],
+            set: (field, value) => {
+                row[field] = value;
             }
-            if (value) {
-                obj.set(field, await this.inlineContent(value));
-            }
+        });
+    }
+
+    async #processFields(fields: AssetField[]): Promise<void> {
+        if (this.#findOnlyMode) {
+            await this.#listAssets(fields);
+            return;
         }
 
-        for (const key of this.#keys) {
-            let value: string | null;
-            try {
-                value = obj.get(key);
-            } catch {
-                continue;
-            }
+        for (const field of fields) {
+            const value = field.get();
             if (!value || typeof value !== 'string') {
                 continue;
             }
 
+            if (field.isContent) {
+                field.set(await this.inlineContent(value));
+                continue;
+            }
+
             const absoluteSrc = await this.normalizeUrl(value);
-            const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
-            obj.set(key, this.localizeSrc(newSrc.path));
+            if (absoluteSrc.startsWith(GHOST_URL)) {
+                continue; // There's no URL to fetch it from
+            }
+
+            const {path: newSrc} = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
+            if (newSrc !== absoluteSrc) {
+                field.set(this.localizeSrc(newSrc));
+            }
+        }
+    }
+
+    /** Add the assets `#processFields` would store to `foundItems`, once each. */
+    async #listAssets(fields: AssetField[]): Promise<void> {
+        const found = await this.#findAssetUrls(fields);
+
+        if (this.#processBase64Images) {
+            for (const field of fields) {
+                const value = field.isContent && field.get();
+                if (value && typeof value === 'string') {
+                    found.push(...(await this.findBase64ImagesInString(value)));
+                }
+            }
+        }
+
+        const listed = new Set(this.#foundItems);
+        for (const item of new Set(found)) {
+            if (!listed.has(item)) {
+                this.#foundItems.push(item);
+            }
         }
     }
 
     /**
-     * Find the remote asset URLs `processAssets` would download for an object, without downloading them.
-     * Embedded data URIs and anything else that isn't an http(s) URL are left for `processAssets` to handle.
+     * Find the remote asset URLs `#processFields` would download, without downloading them.
+     * Embedded data URIs and anything else that isn't an http(s) URL are left for `#processFields` to handle.
      */
-    async #findAssetUrls(obj: {get(field: string): any}): Promise<string[]> {
-        const getString = (field: string): string => {
-            try {
-                const value = obj.get(field);
-                return typeof value === 'string' ? value : '';
-            } catch {
-                return ''; // Not in the object's schema
-            }
-        };
-
-        const found: string[] = [];
-        for (const field of CONTENT_FIELDS) {
-            found.push(...(await this.findMatchesInString(getString(field))));
-        }
-        found.push(...this.#keys.map(getString).filter(Boolean));
-
+    async #findAssetUrls(fields: AssetField[]): Promise<string[]> {
         const urls = new Set<string>();
-        for (const src of found) {
-            const url = await this.normalizeUrl(src);
-            if (/^https?:\/\//i.test(url) && URL.canParse(url)) {
-                // Matches are slices that keep the whole content string in memory, so copy each one
-                urls.add(JSON.parse(JSON.stringify(url)));
+        for (const field of fields) {
+            const value = field.get();
+            if (!value || typeof value !== 'string') {
+                continue;
+            }
+
+            const srcs = field.isContent
+                ? [...(await this.findMatchesInString(value)), ...this.#findGhostFiles(value)]
+                : [value];
+            for (const src of srcs) {
+                const url = await this.normalizeUrl(src);
+                if (/^https?:\/\//i.test(url) && URL.canParse(url)) {
+                    // Matches are slices that keep the whole content string in memory, so copy each one
+                    urls.add(JSON.parse(JSON.stringify(url)));
+                }
             }
         }
 
@@ -967,34 +1057,172 @@ export default class AssetScraper {
      * can safely close their resources.
      */
     processContext(context: AssetEntityContext, task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+        const {countPosts, countUsedTags, countUsedAuthors} = context.db.stmts;
         const types = [
-            {label: 'Post', stream: 'streamPosts', total: context.db.stmts.countPosts.get()!.count},
-            {label: 'Tag', stream: 'streamTags', total: context.db.stmts.countUsedTags.get()!.count},
-            {label: 'Author', stream: 'streamAuthors', total: context.db.stmts.countUsedAuthors.get()!.count}
+            {label: 'Post', stream: 'streamPosts', total: countPosts.get()!.count},
+            {label: 'Tag', stream: 'streamTags', total: countUsedTags.get()!.count},
+            {label: 'Author', stream: 'streamAuthors', total: countUsedAuthors.get()!.count}
         ] as const;
-        const total = types.reduce((sum, type) => sum + type.total, 0);
 
-        // Entities are read as tasks reach them, so memory doesn't grow with the size of the content
-        let openEntities = 0;
+        const getFields = this.#getFields.bind(this);
+        const groups = types.map(({label, stream, total}) => ({
+            label,
+            total,
+            // Entities are read as tasks reach them, so memory doesn't grow with the size of the content
+            async *items() {
+                for await (const entity of context[stream]({batchSize: 25})) {
+                    yield {
+                        name: getItemName(entity.data, entity.ghostId),
+                        fields: getFields(entity),
+                        save: () => entity.save(context.db)
+                    };
+                }
+            }
+        }));
+
+        // Saving a post also saves its tags and authors, which is safe as each group finishes before the next
+        return this.#processGroups(groups, task);
+    }
+
+    /**
+     * Process everything with assets in the Ghost JSON export file or data objects passed to the constructor, with the
+     * same tasks, download order and error handling as `processContext`. Post meta is processed with its post, and
+     * settings have one task for the site and one for the theme. For a file, call `writeUpdatedJson` afterwards to save
+     * the result.
+     */
+    processJson(task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+        if (this.#jsonFilePath && !this.#originalExport) {
+            throw new errors.ValidationError({
+                message: 'The Ghost export file has not been read yet. Call init() before processing it'
+            });
+        }
+
+        const ctx = this.#ctx;
+        const data = ctx.result?.data;
+
+        const metaByPost = new Map<unknown, GhostContentObject[]>();
+        for (const meta of ctx.posts_meta ?? data?.posts_meta ?? []) {
+            metaByPost.set(meta.post_id, [...(metaByPost.get(meta.post_id) ?? []), meta]);
+        }
+        const posts = (ctx.posts ?? data?.posts ?? []).map(post => {
+            const meta = metaByPost.get(post.id) ?? [];
+            metaByPost.delete(post.id);
+            return [post, ...meta];
+        });
+        const unmatchedMeta = [...metaByPost.values()].flat();
+
+        /** Each item is a row, followed by any others to process with it. */
+        const createGroup = (label: string, items: GhostContentObject[][]): AssetGroup => ({
+            label,
+            total: items.length,
+            items: () =>
+                items.map(rows => ({
+                    name: getItemName(rows[0], rows[0].id),
+                    fields: rows.flatMap(row => this.#getRowFields(row)),
+                    save: () => {}
+                }))
+        });
+        const toItems = (rows: GhostContentObject[] = []) => rows.map(row => [row]);
+
+        const createSettingsGroup = (name: string, fields: AssetField[]): AssetGroup => ({
+            total: fields.length > 0 ? 1 : 0,
+            items: () => (fields.length > 0 ? [{name, fields, save: () => {}}] : [])
+        });
+
+        return this.#processGroups(
+            [
+                createGroup('Post', posts),
+                createGroup('Post meta', toItems(unmatchedMeta)),
+                createGroup('Tag', toItems(ctx.tags ?? data?.tags)),
+                createGroup('Author', toItems(ctx.users ?? data?.users)),
+                createGroup('Newsletter', toItems(ctx.newsletters ?? data?.newsletters)),
+                createGroup('Snippet', toItems(ctx.snippets ?? data?.snippets)),
+                createSettingsGroup('Site settings', this.#getSettingsFields(ctx.settings ?? data?.settings)),
+                createSettingsGroup(
+                    'Theme settings',
+                    this.#getThemeSettingsFields(ctx.custom_theme_settings ?? data?.custom_theme_settings)
+                )
+            ],
+            task
+        );
+    }
+
+    #getSettingsFields(settings: SettingsItem[] = []): AssetField[] {
+        return settings.flatMap((setting): AssetField[] => {
+            const {key, value} = setting;
+            const isContent = key === 'codeinjection_head' || key === 'codeinjection_foot';
+
+            // The Portal button can also use a built-in icon, such as `icon-1`
+            if (isContent || (this.#settingsKeys.includes(key) && String(value).includes('/'))) {
+                return [
+                    {
+                        isContent,
+                        get: () => setting.value,
+                        set: newValue => {
+                            setting.value = newValue;
+                        }
+                    }
+                ];
+            }
+
+            if (key === 'navigation' || key === 'secondary_navigation') {
+                let links: any;
+                try {
+                    links = JSON.parse(value);
+                } catch {
+                    return [];
+                }
+                return (Array.isArray(links) ? links : [])
+                    .filter(link => link?.icon)
+                    .map(link => ({
+                        isContent: false,
+                        get: () => link.icon,
+                        set: icon => {
+                            link.icon = icon;
+                            setting.value = JSON.stringify(links);
+                        }
+                    }));
+            }
+
+            return [];
+        });
+    }
+
+    #getThemeSettingsFields(settings: CustomThemeSettingsItem[] = []): AssetField[] {
+        return settings
+            .filter(({type, value}) => type === 'image' && value)
+            .map(setting => ({
+                isContent: false,
+                get: () => setting.value,
+                set: value => {
+                    setting.value = value;
+                }
+            }));
+    }
+
+    /** Process each group in turn, with a task for each item. */
+    #processGroups(groups: AssetGroup[], task: ListrTaskWrapper<any, any, any>): Listr<any, any, any> {
+        const total = groups.reduce((sum, group) => sum + group.total, 0);
+
+        let openItems = 0;
         let order = 0;
         let onAllClosed = () => {};
-        const closeEntity = () => {
-            openEntities -= 1;
-            if (openEntities === 0) {
+        const closeItem = () => {
+            openItems -= 1;
+            if (openItems === 0) {
                 onAllClosed();
             }
         };
-        const entities = (async function* () {
-            for (const {label, stream, total: typeTotal} of types) {
+        const items = (async function* () {
+            for (const {label, total: groupTotal, items: getItems} of groups) {
                 let index = 0;
-                for await (const entity of context[stream]({batchSize: 25})) {
-                    openEntities += 1;
+                for await (const item of getItems()) {
+                    openItems += 1;
                     index += 1;
                     order += 1;
-                    yield {label: `${index}/${typeTotal}: ${label}`, entity, order};
+                    yield {item, order, title: label ? `${index}/${groupTotal}: ${label}: ${item.name}` : item.name};
                 }
-                // Saving a post also saves its tags and authors, so finish all posts before changing those
-                if (openEntities > 0) {
+                if (openItems > 0) {
                     await new Promise<void>(resolve => {
                         onAllClosed = resolve;
                     });
@@ -1020,27 +1248,27 @@ export default class AssetScraper {
         };
 
         let freeDownloads = this.#concurrency;
-        const waiting: {entityOrder: number; start: () => void}[] = [];
+        const waiting: {itemOrder: number; start: () => void}[] = [];
         const downloads = new Map<string, Promise<void>>();
 
-        /** Pass a finished download's slot to the earliest entity waiting for one. */
+        /** Pass a finished download's slot to the earliest item waiting for one. */
         const releaseDownload = async (): Promise<void> => {
-            // Let the entity that just finished a download ask for its next one first
+            // Let the item that just finished a download ask for its next one first
             await setImmediate();
             if (waiting.length === 0) {
                 freeDownloads += 1;
                 return;
             }
-            const next = waiting.reduce((first, other) => (other.entityOrder < first.entityOrder ? other : first));
+            const next = waiting.reduce((first, other) => (other.itemOrder < first.itemOrder ? other : first));
             waiting.splice(waiting.indexOf(next), 1);
             next.start();
         };
 
         /**
-         * Download a URL once a slot is free. Earlier entities go first, and later ones only use slots they leave free.
-         * Entities sharing an asset wait for the same download.
+         * Download a URL once a slot is free. Earlier items go first, and later ones only use slots they leave free.
+         * Items sharing an asset wait for the same download.
          */
-        const download = (url: string, entityOrder: number, onStart: () => void): Promise<void> => {
+        const download = (url: string, itemOrder: number, onStart: () => void): Promise<void> => {
             const existing = downloads.get(url);
             if (existing) {
                 return existing;
@@ -1051,7 +1279,7 @@ export default class AssetScraper {
                     freeDownloads -= 1;
                 } else {
                     await new Promise<void>(start => {
-                        waiting.push({entityOrder, start});
+                        waiting.push({itemOrder, start});
                     });
                 }
                 try {
@@ -1068,50 +1296,48 @@ export default class AssetScraper {
             return work;
         };
 
-        // Entities are updated one at a time, as those sharing an embedded image would write to the same file
+        // Items are updated one at a time, as those sharing an embedded image would write to the same file
         let lastUpdate: Promise<void> = Promise.resolve();
-        const update = (entity: AssetEntity): Promise<void> => {
+        const update = ({fields, save}: AssetItem): Promise<void> => {
             const work = lastUpdate.then(async () => {
                 if (!stopped) {
-                    await this.processAssets(entity);
-                    entity.save(context.db);
+                    await this.#processFields(fields);
+                    if (!this.#findOnlyMode) {
+                        save();
+                    }
                 }
             });
             lastUpdate = work.catch(() => {});
             return work;
         };
 
-        // List every entity on small sites, but only the active ones on larger sites
+        // List every item on small sites, but only the active ones on larger sites
         const activeTasks = new Set<ListrTaskWrapper<any, any, any>['task']>();
-        const showEntities = () => {
-            if (total > MAX_LISTED_ENTITIES) {
+        const showItems = () => {
+            if (total > MAX_LISTED_ITEMS) {
                 task.task.subtasks = [...activeTasks];
             }
         };
 
-        const processNext = async (
-            entityTask: ListrTaskWrapper<any, any, any>
-        ): Promise<Listr<any, any, any> | void> => {
-            // Most entities need no downloads, so let the progress display update between them
-            entityTask.title = 'Waiting for active tasks to finish';
-            showEntities();
+        const processNext = async (itemTask: ListrTaskWrapper<any, any, any>): Promise<Listr<any, any, any> | void> => {
+            // Most items need no downloads, so let the progress display update between them
+            itemTask.title = 'Waiting for active tasks to finish';
+            showItems();
             await setImmediate();
-            const next = stopped ? undefined : (await entities.next()).value;
+            const next = stopped ? undefined : (await items.next()).value;
             if (!next) {
-                entityTask.skip();
+                itemTask.skip();
                 return;
             }
 
-            // Listr keeps every task until the run ends, so content is released once the entity is saved
-            let entity: AssetEntity | null = next.entity;
-            const entityOrder = next.order;
-            const name = [entity.data.title || entity.data.name, entity.data.slug].filter(Boolean).join(' - ');
-            const title = `${next.label}: ${(name || String(entity.ghostId)).replace(/\s+/g, ' ')}`;
-            entityTask.title = title;
-            activeTasks.add(entityTask.task);
-            showEntities();
+            // Listr keeps every task until the run ends, so content is released once the item is saved
+            let item: AssetItem | null = next.item;
+            const {order: itemOrder, title} = next;
+            itemTask.title = title;
+            activeTasks.add(itemTask.task);
+            showItems();
 
-            const urls = await this.#findAssetUrls(entity);
+            const urls = this.#findOnlyMode ? [] : await this.#findAssetUrls(item.fields);
             const queue = urls
                 .filter(url => {
                     const cached = this.#assetCache.findBySrc(url);
@@ -1121,20 +1347,20 @@ export default class AssetScraper {
 
             const finish = async () => {
                 try {
-                    await track(update(entity!));
+                    await track(update(item!));
                     const failed = urls.filter(url => this.#assetCache.findBySrc(url)?.skip).length;
                     if (failed) {
-                        entityTask.title = `${title} (${failed} failed)`;
+                        itemTask.title = `${title} (${failed} failed)`;
                     }
                     if (!stopped) {
-                        entityTask.task.subtasks = [];
-                        activeTasks.delete(entityTask.task);
-                        showEntities();
+                        itemTask.task.subtasks = [];
+                        activeTasks.delete(itemTask.task);
+                        showItems();
                     }
                 } finally {
-                    entity = null;
+                    item = null;
                     urls.length = 0;
-                    closeEntity();
+                    closeItem();
                 }
             };
 
@@ -1147,9 +1373,9 @@ export default class AssetScraper {
             // Each subtask is a line showing one download after another. Only list the ones that are downloading.
             const showLine = (line: ListrTaskWrapper<any, any, any>, assetTitle: string) => {
                 line.title = assetTitle;
-                entityTask.task.subtasks = list.tasks.filter(({title: lineTitle}) => lineTitle);
+                itemTask.task.subtasks = list.tasks.filter(({title: lineTitle}) => lineTitle);
             };
-            const list: Listr<any, any, any> = entityTask.newListr(
+            const list: Listr<any, any, any> = itemTask.newListr(
                 Array.from({length: lines}, () => ({
                     task: async (_ctx: unknown, line: ListrTaskWrapper<any, any, any>) => {
                         showLine(line, '');
@@ -1157,7 +1383,7 @@ export default class AssetScraper {
                             for (let asset = queue.shift(); asset && !stopped; asset = queue.shift()) {
                                 const assetTitle = asset.title;
                                 await track(
-                                    download(asset.url, entityOrder, () => {
+                                    download(asset.url, itemOrder, () => {
                                         showLine(line, assetTitle);
                                     })
                                 );
@@ -1178,57 +1404,22 @@ export default class AssetScraper {
 
         return task.newListr(
             Array.from({length: total}, () => ({
-                task: (_ctx: unknown, entityTask: ListrTaskWrapper<any, any, any>) =>
-                    processNext(entityTask).catch(stop)
+                task: (_ctx: unknown, itemTask: ListrTaskWrapper<any, any, any>) => processNext(itemTask).catch(stop)
             })),
             {concurrent: this.#concurrency, exitOnError: true}
         );
     }
 
     async doSettingsObject(settings: SettingsItem[]): Promise<void> {
-        for (const [index, {key, value}] of settings.entries()) {
-            if (settings[index].key === 'codeinjection_head') {
-                settings[index].value = await this.inlineContent(settings[index].value);
-            }
-
-            if (settings[index].key === 'codeinjection_foot') {
-                settings[index].value = await this.inlineContent(settings[index].value);
-            }
-
-            if (!this.#settingsKeys.includes(key)) {
-                continue;
-            }
-
-            const absoluteSrc = await this.normalizeUrl(value);
-            const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
-            settings[index].value = this.localizeSrc(newSrc.path);
-        }
+        await this.#processFields(this.#getSettingsFields(settings));
     }
 
     async doCustomThemeSettingsObject(settings: CustomThemeSettingsItem[]): Promise<void> {
-        for (const [index, {type, value}] of settings.entries()) {
-            if (type !== 'image' || !value) {
-                continue;
-            }
-            const absoluteSrc = await this.normalizeUrl(value);
-            const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
-            settings[index].value = this.localizeSrc(newSrc.path);
-        }
+        await this.#processFields(this.#getThemeSettingsFields(settings));
     }
 
     async doNewslettersObject(newsletters: NewsletterItem[]): Promise<void> {
-        for (const newsletter of newsletters) {
-            for (const item of this.#keys) {
-                const value = newsletter[item as keyof NewsletterItem] as string | undefined;
-                if (!value) {
-                    continue;
-                }
-
-                const absoluteSrc = await this.normalizeUrl(value);
-                const newSrc = await this.downloadExtractSave(absoluteSrc, absoluteSrc);
-                (newsletter as Record<string, string>)[item] = this.localizeSrc(newSrc.path);
-            }
-        }
+        await this.#processFields(newsletters.flatMap(newsletter => this.#getRowFields(newsletter)));
     }
 
     close(): void {
@@ -1284,98 +1475,13 @@ export default class AssetScraper {
         return filePath;
     }
 
+    /** @deprecated Use `processJson`, which this returns a single task for. */
     getTasks(): ListrTask[] {
-        const tasks: ListrTask[] = [];
-
-        const addSubTasks = (items: GhostContentObject[], type: string): ListrTask[] => {
-            return items.map((item: GhostContentObject) => ({
-                title: `Assets for ${type} ${item?.slug ?? item?.name ?? item.id ?? item.post_id}`,
-                task: async () => {
-                    try {
-                        await this.inlinePostTagUserObject(item);
-                    } catch (err) {
-                        throw new errors.InternalServerError({
-                            message: 'Failed to inline object',
-                            err: err instanceof Error ? err : undefined
-                        });
-                    }
-                }
-            }));
-        };
-
-        // Posts
-        const thePosts = this.#ctx?.posts ?? this.#ctx?.result?.data?.posts ?? [];
-        tasks.push({
-            title: `Posts`,
-            task: (ctx: any, task: any) => {
-                return task.newListr(addSubTasks(thePosts, 'posts'), {concurrent: 5});
+        return [
+            {
+                title: 'Assets',
+                task: (_ctx: unknown, task: ListrTaskWrapper<any, any, any>) => this.processJson(task)
             }
-        });
-
-        // Posts Meta
-        const thePostMeta = this.#ctx?.posts_meta ?? this.#ctx?.result?.data?.posts_meta ?? [];
-        tasks.push({
-            title: `Posts Meta`,
-            task: (ctx: any, task: any) => {
-                return task.newListr(addSubTasks(thePostMeta, 'posts meta'), {concurrent: 5});
-            }
-        });
-
-        // Tags
-        const theTags = this.#ctx?.tags ?? this.#ctx?.result?.data?.tags ?? [];
-        tasks.push({
-            title: `Tags`,
-            task: (ctx: any, task: any) => {
-                return task.newListr(addSubTasks(theTags, 'tags'), {concurrent: 5});
-            }
-        });
-
-        // Users
-        const theUsers = this.#ctx?.users ?? this.#ctx?.result?.data?.users ?? [];
-        tasks.push({
-            title: `Users`,
-            task: (ctx: any, task: any) => {
-                return task.newListr(addSubTasks(theUsers, 'users'), {concurrent: 5});
-            }
-        });
-
-        // Settings
-        const theSettings = this.#ctx?.settings ?? this.#ctx?.result?.data?.settings ?? [];
-        tasks.push({
-            title: `Settings`,
-            task: async () => {
-                await this.doSettingsObject(theSettings);
-            }
-        });
-
-        // Custom theme settings
-        const customThemeSettings =
-            this.#ctx?.custom_theme_settings ?? this.#ctx?.result?.data?.custom_theme_settings ?? [];
-        tasks.push({
-            title: `Custom theme settings`,
-            task: async () => {
-                await this.doCustomThemeSettingsObject(customThemeSettings);
-            }
-        });
-
-        // Snippets
-        const theSnippets = this.#ctx?.snippets ?? this.#ctx?.result?.data?.snippets ?? [];
-        tasks.push({
-            title: `Snippets`,
-            task: (ctx: any, task: any) => {
-                return task.newListr(addSubTasks(theSnippets, 'snippets'), {concurrent: 5});
-            }
-        });
-
-        // Newsletters
-        const theNewsletters = this.#ctx?.newsletters ?? this.#ctx?.result?.data?.newsletters ?? [];
-        tasks.push({
-            title: `Newsletters`,
-            task: async () => {
-                await this.doNewslettersObject(theNewsletters);
-            }
-        });
-
-        return tasks;
+        ];
     }
 }

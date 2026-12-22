@@ -36,9 +36,11 @@ export interface AssetScraperOptions {
     /** Propagate storage/processing errors while keeping remote download failures optional. */
     strictErrors?: boolean;
     onFailure?: (failure: FailedDownload) => void;
-    /** Maximum assets `processContext` downloads at once. Default 5. */
+    /** Maximum assets `processContext` and `processJson` download at once. Default 5. */
     concurrency?: number;
+    /** The site to fetch relative image URLs and `__GHOST_URL__/content/...` files from. Must be a full URL. */
     baseUrl?: string;
+    /** List assets in `foundItems`, without downloading them or changing anything. */
     findOnlyMode?: boolean;
     domains?: string[];
     allowAllDomains?: boolean;
@@ -116,8 +118,10 @@ export interface GhostContentObject extends GhostImageKeys {
     id?: string | number;
     post_id?: string | number;
     slug?: string;
+    title?: string;
     name?: string;
     lexical?: string;
+    mobiledoc?: string;
     html?: string;
     codeinjection_head?: string;
     codeinjection_foot?: string;

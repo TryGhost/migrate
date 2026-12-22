@@ -4,7 +4,7 @@ Downloads remote assets from Ghost migration data and replaces URLs with local G
 
 ## What It Does
 
-- Discovers remote assets (images, media, files) in posts, tags, and authors (and settings, newsletters, and snippets with the deprecated `getTasks()`)
+- Discovers remote assets (images, media, files) in posts, tags, and authors (and newsletters, snippets, and settings in Ghost JSON export files)
 - Downloads and stores them locally in Ghost's content structure (`/content/images`, `/content/media`, `/content/files`)
 - Replaces remote URLs with `__GHOST_URL__/content/...` paths
 - Caches downloads in SQLite to avoid re-downloading duplicates
@@ -62,13 +62,55 @@ await context.close();
 
 Set `concurrency` to change how many assets download at once (default 5). The assets in one post are downloaded before those in the next, and later posts only use downloads the earlier ones leave spare. Each active download is held in memory, so use a low number for sites with large media files. Failed downloads keep their original URL and are counted on the post, such as `(1 failed)`.
 
+### Scrape from a Ghost JSON export file
+
+Pass the path to a Ghost JSON export file before the options, and use `processJson` instead of `processContext`:
+
+```javascript
+import AssetScraper from '@tryghost/mg-assetscraper-db';
+import fsUtils from '@tryghost/mg-fs-utils';
+import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+
+const fileCache = new fsUtils.FileCache('my-migration');
+
+const scraper = new AssetScraper(fileCache, '/path/to/export.json', {
+    domains: ['https://cdn.image-service.com'],
+    baseUrl: 'https://my-ghost-site.com',
+    concurrency: 5
+});
+
+await scraper.init();
+
+const taskRunner = makeTaskRunner({
+    title: 'Fetch assets',
+    task: (ctx, task) => scraper.processJson(task)
+}, {topLevel: true});
+await taskRunner.run();
+
+// Save the export with its new asset paths
+await scraper.writeUpdatedJson('/path/to/output.json');
+
+scraper.close();
+```
+
+**Note:** `writeUpdatedJson()` overwrites the original export file if you don't give it a path.
+
+Tasks, `concurrency`, and failed downloads work as they do for `processContext`. It covers posts (with their post meta), tags, authors, newsletters, and snippets, then has one task for site settings and one for theme settings.
+
+Ghost exports refer to the site's own files as `__GHOST_URL__/content/...`. Set `baseUrl` to the site's full URL to download these, including those within post content. For example, `__GHOST_URL__/content/images/photo.jpg` is downloaded from `https://my-ghost-site.com/content/images/photo.jpg`. You don't need to add the site to `domains` as well. Other uses of `__GHOST_URL__`, such as links to pages, aren't changed, and files that fail to download keep their `__GHOST_URL__` path. Without `baseUrl`, all `__GHOST_URL__` files are left as they are.
+
+Both Ghost export formats are supported, and the output uses the same one as the input:
+
+- `{ db: [{ data: { posts: [...], ... } }] }` — standard Ghost export
+- `{ data: { posts: [...], ... } }` — flat format
+
 ### Process one object at a time
 
 Use `processAssets` to write your own loops instead. It downloads one asset at a time, and doesn't show progress. It's duck-typed — it works with any object that has `get(field)` and `set(field, value)` methods, so it handles posts, tags, and authors equally. Fields not in the object's schema are silently skipped.
 
 It processes two categories of fields:
 
-1. **Content fields** (`html`, `lexical`, `codeinjection_head`, `codeinjection_foot`) — scans the content string for asset URLs, downloads them, and replaces URLs inline
+1. **Content fields** (`html`, `lexical`, `mobiledoc`, `codeinjection_head`, `codeinjection_foot`) — scans the content string for asset URLs, downloads them, and replaces URLs inline
 2. **Image URL fields** (`feature_image`, `og_image`, `twitter_image`, `profile_image`, `cover_image`, etc.) — downloads the image at the URL and replaces it with a local `__GHOST_URL__/content/images/...` path
 
 Process posts, tags, and authors in separate loops. Tags and authors are much smaller sets than posts, so they get their own passes rather than being processed redundantly on every post:
@@ -108,22 +150,22 @@ const scraper = new AssetScraper(fileCache, {
 
 ## Options
 
-| Option                | Type                   | Default     | Description                                                               |
-|-----------------------|------------------------|-------------|---------------------------------------------------------------------------|
-| `domains`             | `string[]`             | `[]`        | Whitelist of allowed domains to scrape from (include protocol)            |
-| `allowAllDomains`     | `boolean`              | `false`     | Scrape from any domain instead of using whitelist                         |
-| `blockedDomains`      | `(string \| RegExp)[]` | `[]`        | Domains to exclude when `allowAllDomains` is `true`                       |
-| `optimize`            | `boolean`              | `true`      | Optimize images using sharp                                               |
-| `findOnlyMode`        | `boolean`              | `false`     | Only discover assets, don't download (access via `scraper.foundItems`)    |
-| `concurrency`         | `number`               | `5`         | Maximum assets `processContext()` downloads at once                       |
-| `baseUrl`             | `string`               | `undefined` | Base URL for resolving relative URLs (only needed for Ghost JSON exports) |
-| `processBase64Images` | `boolean`              | `false`     | Extract embedded base64 images and save as files                          |
+| Option                | Type                   | Default     | Description                                                                                  |
+|-----------------------|------------------------|-------------|----------------------------------------------------------------------------------------------|
+| `domains`             | `string[]`             | `[]`        | Whitelist of allowed domains to scrape from (include protocol)                               |
+| `allowAllDomains`     | `boolean`              | `false`     | Scrape from any domain instead of using whitelist                                            |
+| `blockedDomains`      | `(string \| RegExp)[]` | `[]`        | Domains to exclude when `allowAllDomains` is `true`                                          |
+| `optimize`            | `boolean`              | `true`      | Optimize images using sharp                                                                  |
+| `findOnlyMode`        | `boolean`              | `false`     | List assets in `scraper.foundItems`, without downloading or changing anything                |
+| `concurrency`         | `number`               | `5`         | Maximum assets `processContext()` and `processJson()` download at once                       |
+| `baseUrl`             | `string`               | `undefined` | Full URL of the site to fetch relative image URLs and `__GHOST_URL__/content/...` files from |
+| `processBase64Images` | `boolean`              | `false`     | Extract embedded base64 images and save as files                                             |
 
 ## Deprecated: `getTasks()`
 
-> **Deprecated:** use `processContext()` for new migrations. `getTasks()` remains for scraping Ghost JSON export files, and settings, newsletters, and snippets, which `processContext()` doesn't support.
+> **Deprecated:** use `processContext()` for new migrations, or `processJson()` for Ghost JSON export files.
 
-`getTasks()` isn't affected by `concurrency`. It works on up to 5 items of each type at a time, downloading each one's assets in turn.
+`getTasks()` returns a list with a single task, which runs `processJson()`. Its tasks, `concurrency`, and failed downloads all work the same way, and `processJson()` also accepts the data objects described here.
 
 ### Scrape from data objects
 
