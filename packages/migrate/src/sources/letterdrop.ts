@@ -11,8 +11,8 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {urlUtils} from '@tryghost/mg-utils';
 import {discover, ingest, map} from '@tryghost/mg-letterdrop';
 import type {LetterdropOptions} from '@tryghost/mg-letterdrop';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -137,23 +137,18 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetching content',
             task: async (ctx: LetterdropContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = 'Fetching posts from Letterdrop';
-                        await ingest(options.apiToken, ctx.migrateContext, {
-                            replace: Boolean(options.rereadSource),
-                            onProgress: title => {
-                                task.output = title;
-                            }
-                        });
-                    } else {
-                        task.output = 'Reading stored Letterdrop content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: 'Fetching posts from Letterdrop'});
+                    await ingest(options.apiToken, ctx.migrateContext, {
+                        replace: Boolean(options.rereadSource),
+                        onProgress: title => {
+                            task.update({output: title});
+                        }
+                    });
+                } else {
+                    task.update({output: 'Reading stored Letterdrop content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -179,7 +174,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Letterdrop post was invalid. See the migration report.');
                 }
@@ -188,7 +183,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: LetterdropContext) => !ctx.allowScrape.assets,
-            task: (ctx: LetterdropContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: LetterdropContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -283,7 +278,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: LetterdropContext = {errors: [], warnings: []} as RunContext as LetterdropContext) => {
         let succeeded = false;
@@ -325,7 +320,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
 
 const getTaskRunner = (options: Argv): TaskRunner => {
     if (options.info) {
-        return makeTaskRunner(getInfoTaskList(options), {...options, topLevel: true});
+        return makeTaskRunner(getInfoTaskList(options), options);
     }
     return getFullTaskRunner(options);
 };
