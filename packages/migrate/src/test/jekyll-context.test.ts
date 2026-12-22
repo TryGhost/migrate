@@ -8,7 +8,6 @@ import nock from 'nock';
 import {ui} from '@tryghost/pretty-cli';
 import {MigrateContext} from '@tryghost/mg-context';
 import fsUtils from '@tryghost/mg-fs-utils';
-import AssetScraper from '@tryghost/mg-assetscraper-db';
 import WebScraper from '@tryghost/mg-webscraper';
 import source from '../sources/jekyll.js';
 import command from '../commands/jekyll.js';
@@ -98,6 +97,7 @@ describe('Jekyll context pipeline', () => {
     it('registers rereading, chunking, cache naming and report options', () => {
         assert.equal(command.defaults.rereadSource, false);
         assert.equal(command.defaults.postsPerFile, 2000);
+        assert.equal(command.defaults.assetConcurrency, 5);
         assert.equal(command.defaults.cacheName, null);
         assert.equal(command.defaults.tmpPath, null);
         assert.equal(command.defaults.outputPath, null);
@@ -463,12 +463,8 @@ describe('Jekyll context pipeline', () => {
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
-                assets.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [
-                    ['Posts (2/2)', null],
-                    ['Tags (1/1)', null],
-                    ['Authors (1/1)', null]
-                ]
+                assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
+                ['1/2 Post', '2/2 Post', '1/1 Tag', '1/1 Author']
             );
             const photo = (await imported(context)).posts.find((item: Json) => item.slug === 'photo');
             assert.match(photo.html, /src="__GHOST_URL__\/content\/images\/example-com\/images\/photo\.jpg"/);
@@ -649,44 +645,16 @@ describe('Jekyll context pipeline failures', () => {
         }
     });
 
-    it('labels assets by title, name or ID when an entity has no slug', async () => {
+    it('passes --assetConcurrency to the asset scraper', async () => {
         const fx = await setup();
-        const fakes = [
-            {get: () => undefined, data: {title: 'A title'}},
-            {get: () => undefined, data: {name: 'A name'}},
-            {get: () => undefined, data: {}, ghostId: 'an-id'}
-        ];
-        const labels: string[] = [];
-        const forEachAuthor = MigrateContext.prototype.forEachAuthor;
-        const processAssets = AssetScraper.prototype.processAssets;
-        const authors = mock.method(
-            MigrateContext.prototype,
-            'forEachAuthor',
-            async function (this: MigrateContext, callback: (entity: any) => Promise<void>, options: Json) {
-                for (const fake of fakes) {
-                    await callback(fake);
-                }
-                return forEachAuthor.call(this, callback, options);
-            }
-        );
-        const assets = mock.method(
-            AssetScraper.prototype,
-            'processAssets',
-            async function (this: AssetScraper, entity: any) {
-                if (fakes.includes(entity)) {
-                    labels.push(entity.data.title || entity.data.name || entity.ghostId);
-                    return;
-                }
-                return processAssets.call(this, entity);
-            }
-        );
         try {
-            const context: Json = {};
-            await source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']}).run(context);
-            assert.deepEqual(labels, ['A title', 'A name', 'an-id']);
+            await assert.rejects(
+                source
+                    .getTaskRunner({...fx.options, zip: false, scrape: ['assets'], assetConcurrency: 0})
+                    .run({} as any),
+                /`concurrency` must be a positive integer/
+            );
         } finally {
-            authors.mock.restore();
-            assets.mock.restore();
             await rm(fx.directory, {recursive: true, force: true});
         }
     });

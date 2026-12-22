@@ -11,7 +11,7 @@ import {ingest, map, sourceUrl} from '@tryghost/mg-jekyll-export';
 import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {Readable} from 'node:stream';
-import type {JsonObject, MappingSummary, MigrateBase, PostContext} from '@tryghost/mg-context';
+import type {JsonObject, MappingSummary, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {JekyllOptions} from '@tryghost/mg-jekyll-export';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
@@ -31,6 +31,7 @@ interface JekyllRunOptions extends JekyllOptions {
     cache: boolean;
     report: boolean;
     postsPerFile: number;
+    assetConcurrency?: number;
     outputStorage?: OutputStorage;
 }
 
@@ -53,9 +54,6 @@ interface JekyllContext extends RunContext {
     recoveryFile?: string;
     failedReport?: string;
 }
-
-type EntityIterator = 'forEachPost' | 'forEachTag' | 'forEachAuthor';
-type EntityCount = 'countPosts' | 'countUsedTags' | 'countUsedAuthors';
 
 const scrapeConfig = {
     posts: {
@@ -154,6 +152,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         allowAllDomains: true,
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure =>
                             ctx.migrateContext.recordDiagnostic('operation:warning', failure as unknown as JsonObject)
                     });
@@ -272,34 +271,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: JekyllContext) => !ctx.allowScrape.assets,
-            task: (ctx: JekyllContext, task: TaskWrapper) =>
-                task.newListr(
-                    (
-                        [
-                            ['Posts', 'forEachPost', 'countPosts'],
-                            ['Tags', 'forEachTag', 'countUsedTags'],
-                            ['Authors', 'forEachAuthor', 'countUsedAuthors']
-                        ] as [string, EntityIterator, EntityCount][]
-                    ).map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx, subtask) => {
-                            let processed = 0;
-                            const total = (ctx.migrateContext.db.stmts[count].get() as {count: number}).count;
-                            subtask.title = `${title} (${processed}/${total})`;
-                            await ctx.migrateContext[iterate](
-                                async (entity: MigrateBase) => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper!.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                },
-                                {batchSize: 25}
-                            );
-                            subtask.output = null;
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: JekyllContext, task: TaskWrapper) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',

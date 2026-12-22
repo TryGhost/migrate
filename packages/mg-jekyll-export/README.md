@@ -57,6 +57,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `web`: Only scrape metadata from each published post's page on the live site
         - `assets`: Only download assets (images, media, files)
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`-e` `--email`**
     - Provide an email domain for authors' placeholder emails, e.g. `example.com`
     - string - default: `false` (`example.com`)
