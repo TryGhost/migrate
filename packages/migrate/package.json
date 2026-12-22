@@ -37,7 +37,6 @@
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@tryghost/listr-smart-renderer": "workspace:*",
     "@tryghost/mg-assetscraper-db": "workspace:*",
     "@tryghost/mg-beehiiv": "workspace:*",
     "@tryghost/mg-beehiiv-members": "workspace:*",

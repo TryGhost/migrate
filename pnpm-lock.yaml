@@ -1431,9 +1431,6 @@ importers:
 
   packages/migrate:
     dependencies:
-      '@tryghost/listr-smart-renderer':
-        specifier: workspace:*
-        version: link:../listr-smart-renderer
       '@tryghost/mg-assetscraper-db':
         specifier: workspace:*
         version: link:../mg-assetscraper-db
