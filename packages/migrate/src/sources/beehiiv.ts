@@ -9,8 +9,9 @@ import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, applyScrapedData, type BeehiivOptions, type ScrapedRelation} from '@tryghost/mg-beehiiv';
 import {slugify} from '@tryghost/string';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
+import type {TaskContext} from '@tryghost/mg-queue';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const scrapeConfig = {
@@ -173,18 +174,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: RunContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.posts}`;
-                        await ingest(options.posts, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored beehiiv content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.posts}`});
+                    await ingest(options.posts, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored beehiiv content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -210,7 +206,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options as BeehiivOptions, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected beehiiv post was invalid. See the migration report.');
                 }
@@ -220,14 +216,14 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             title: 'Fetch missing data via WebScraper',
             skip: (ctx: RunContext) => !ctx.allowScrape.web,
             task: (ctx: RunContext, task) => {
-                const scrape = async (post: PostContext, subtask: {output: unknown}) => {
+                const scrape = async (post: PostContext, subtask: TaskContext) => {
                     // Drafts and posts without a URL have no page to scrape.
                     const url = JSON.parse(ctx.migrateContext.sources.get('post', post.lookupKey).content).url;
                     if (post.get('status') === 'draft' || !url) {
                         return;
                     }
                     // Fetch failures are optional; setter/processor errors are not.
-                    subtask.output = url;
+                    subtask.update({output: url});
                     let response: ScrapeResponse;
                     try {
                         response = await ctx.webScraper.scrapeUrl(
@@ -250,34 +246,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     const processed = postProcessor({...response.responseData}, {html: post.get('html')}, options);
                     applyScrapedData(post, processed, options as BeehiivOptions);
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = ctx.migrateContext.db.stmts.countPosts.get().count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async (post: PostContext) => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, task, scrape);
             }
         },
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: RunContext) => !ctx.allowScrape.assets,
-            task: (ctx: RunContext, task) => ctx.assetScraper.processContext(ctx.migrateContext, task)
+            task: (ctx: RunContext) => ctx.assetScraper.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -373,7 +348,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;
