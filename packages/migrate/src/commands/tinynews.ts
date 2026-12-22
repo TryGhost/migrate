@@ -85,6 +85,12 @@ const options: CommandOption[] = [
     },
     {
         type: 'number',
+        flags: '--assetConcurrency',
+        defaultValue: 5,
+        desc: 'Maximum assets to download at the same time'
+    },
+    {
+        type: 'number',
         flags: '--wait_after_scrape',
         defaultValue: 200,
         desc: 'Time in ms to wait after a URL is scraped'

@@ -53,6 +53,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `web`: Only scrape each published item's description and Open Graph and Twitter titles and descriptions from its page on the live site
         - `assets`: Only download assets (images, media, files)
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--wait_after_scrape`**
     - Time in ms to wait after a URL is scraped
     - number - default: `200`
