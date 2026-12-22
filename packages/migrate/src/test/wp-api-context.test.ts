@@ -11,6 +11,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/wp-api.js';
 import command from '../commands/wp-api.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const SITE = 'https://example.com';
 
@@ -161,10 +162,10 @@ describe('WordPress API context pipeline', () => {
         try {
             const requests = wordpress({posts: [post(1), post(2), post(3, {date_gmt: null})], users: [user]});
             const first: any = {apiUser: null, usersJSON: null};
-            const runner = source.getTaskRunner({...fx.options, limit: 2, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, limit: 2, postsPerFile: 1});
             await runner.run(first);
-            const fetching: any = runner.tasks.find(task => task.title === 'Fetching content');
-            assert.equal(fetching.isCompleted(), true);
+            const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -187,7 +188,7 @@ describe('WordPress API context pipeline', () => {
             // A second run maps the stored records again; the API is no longer reachable.
             nock.cleanAll();
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -245,9 +246,9 @@ describe('WordPress API context pipeline', () => {
             nock.cleanAll();
             nock(SITE).get(/.*/).reply(500, {code: 'error', message: 'Server down'});
             const failed: any = {};
-            const runner = source.getTaskRunner({...fx.options, rereadSource: true});
+            const runner = recordRunner(source, {...fx.options, rereadSource: true});
             await assert.rejects(runner.run(failed));
-            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(failed.failedReport)).size > 0);
             closed(failed);
         } finally {
@@ -301,13 +302,15 @@ describe('WordPress API context pipeline', () => {
                     '<html><head><title>Scraped title</title><meta name="description" content="Scraped description"></head><body></body></html>'
                 );
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['web']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['web']});
             await runner.run(context);
             assert.ok(page.isDone());
-            const scraping: any = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper');
+            const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '1 of 1 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map((subtask: any) => [subtask.title, subtask.output]),
-                [['Posts (1/1)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://example.com/post-1/']
             );
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
             const meta = result.data.posts_meta.find((row: any) => row.post_id === result.data.posts[0].id);
@@ -330,12 +333,12 @@ describe('WordPress API context pipeline', () => {
             );
             const image = nock(SITE).get('/image.jpg').reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
-            const assets: any = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
+            const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
-                assets.subtasks.map((subtask: any) => subtask.title.split(': ', 2).join(' ')),
+                assets.subtasks.map(subtask => subtask.title.split(': ', 2).join(' ')),
                 [
                     '1/1 Post',
                     // News plus the #wp tag the mapper adds
