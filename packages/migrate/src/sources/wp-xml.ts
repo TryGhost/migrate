@@ -9,10 +9,11 @@ import MgWebScraper from '@tryghost/mg-webscraper';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import type {TaskContext} from '@tryghost/mg-queue';
 import {ingest, map, sourceSite, sourceUrl} from '@tryghost/mg-wp-xml';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {WordPressOptions} from '@tryghost/mg-wp-xml';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -33,7 +34,7 @@ interface WpXmlSourceOptions extends WordPressOptions {
     assetConcurrency?: number;
 }
 
-/** What the WordPress XML tasks store on the listr context as they run. */
+/** What the WordPress XML tasks store on the shared context as they run. */
 interface WpXmlContext extends RunContext {
     options: WpXmlSourceOptions;
     fileCache: FileCache;
@@ -183,25 +184,20 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         },
         {
             title: 'Fetching content',
-            task: async (ctx: WpXmlContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.pathToFile}`;
-                        await ingest(options.pathToFile, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored WordPress content';
-                    }
-                    ctx.sourceSite = await sourceSite(ctx.migrateContext);
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+            task: async (ctx: WpXmlContext, step: TaskContext) => {
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    step.update({output: `Reading ${options.pathToFile}`});
+                    await ingest(options.pathToFile, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    step.update({output: 'Reading stored WordPress content'});
                 }
+                ctx.sourceSite = await sourceSite(ctx.migrateContext);
+                step.update({output: null});
             }
         },
         {
             title: 'Map WordPress content',
-            task: async (ctx: WpXmlContext, task) => {
+            task: async (ctx: WpXmlContext, step: TaskContext) => {
                 async function* users() {
                     if (options.ghostApiUrl && options.ghostAdminKey) {
                         try {
@@ -222,7 +218,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {fileCache: ctx.fileCache, ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                step.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected WordPress item was invalid. See the migration report.');
                 }
@@ -231,8 +227,8 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetch missing data via WebScraper',
             skip: (ctx: WpXmlContext) => !ctx.allowScrape.web,
-            task: (ctx: WpXmlContext, task) => {
-                const scrape = async (post: PostContext, subtask: {output: unknown}) => {
+            task: async (ctx: WpXmlContext, step: TaskContext) => {
+                const scrape = async (post: PostContext, progress: TaskContext) => {
                     if (post.get('status') === 'draft') {
                         return;
                     }
@@ -244,7 +240,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     if (!url) {
                         return;
                     }
-                    subtask.output = url;
+                    progress.update({output: url});
                     let response;
                     try {
                         response = await ctx.webScraper.scrapeUrl(
@@ -270,34 +266,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         }
                     }
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = ctx.migrateContext.db.stmts.countPosts.get()!.count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async post => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, step, scrape);
             }
         },
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: WpXmlContext) => !ctx.allowScrape.assets,
-            task: (ctx: WpXmlContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: async (ctx: WpXmlContext) => ctx.assetScraper!.processContext(ctx.migrateContext)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -397,13 +372,12 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
-    runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
+    runner.run = async (context: RunContext = {errors: [], warnings: []}): Promise<RunContext> => {
         let succeeded = false;
-        let result;
         try {
-            result = await run(context);
+            await run(context);
             succeeded = true;
         } catch (error) {
             if (context.reportFile && context.migrateContext) {
@@ -430,7 +404,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                 await context.fileCache.emptyCurrentCacheDir();
             }
         }
-        return result;
+        return context;
     };
     return runner;
 };

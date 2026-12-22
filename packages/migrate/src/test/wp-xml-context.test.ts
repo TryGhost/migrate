@@ -15,6 +15,7 @@ import AssetScraper from '@tryghost/mg-assetscraper-db';
 import WebScraper from '@tryghost/mg-webscraper';
 import {ui} from '@tryghost/pretty-cli';
 import command from '../commands/wp-xml.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const fixtures = fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url));
 
@@ -148,11 +149,11 @@ describe('WordPress context pipeline', () => {
         const fx = await setup(xml(item('1') + item('2') + item('3', 'bad')));
         try {
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1});
             await runner.run(first);
-            const fetching: any = runner.tasks.find(task => task.title === 'Fetching content');
-            assert.equal(fetching.isCompleted(), true);
-            assert.equal(fetching.hasSubtasks(), false);
+            const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
+            assert.equal(fetching.status, 'completed');
+            assert.deepEqual(fetching.subtasks, []);
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -284,20 +285,22 @@ describe('WordPress context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['all']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['all']});
             await runner.run(context);
             assert.ok(web.isDone());
-            const scraping: any = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper');
+            const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '2 of 2 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map((subtask: any) => [subtask.title, subtask.output]),
-                [['Posts (2/2)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://example.com/post-1/', null]
             );
-            const assets: any = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
+            const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
-                assets.subtasks.map((subtask: any) => subtask.title.split(': ', 2).join(' ')),
+                assets.subtasks.map(subtask => subtask.title.split(': ', 2).join(' ')),
                 ['1/2 Post', '2/2 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
             );
-            assert.ok(assets.subtasks.every((subtask: any) => subtask.isCompleted() && !subtask.hasSubtasks()));
+            assert.ok(assets.subtasks.every(subtask => subtask.status === 'completed'));
             const result = JSON.parse(await readFile(join(context.importDirectory, 'ghost-import.json'), 'utf8'));
             const meta = result.data.posts_meta.find((row: any) => row.post_id === result.data.posts[0].id);
             assert.equal(meta.meta_title, 'Scraped title');
@@ -429,17 +432,17 @@ it('reuses stored originals when the input file is no longer available', async (
         await source.getTaskRunner({...fx.options, zip: false}).run({});
         await rm(fx.options.pathToFile);
         const reused: any = {};
-        const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addTag: 'Reused'});
+        const reusedRunner = recordRunner(source, {...fx.options, zip: false, addTag: 'Reused'});
         await reusedRunner.run(reused);
         const reusedTask = reusedRunner.tasks.find(task => task.title === 'Fetching content')!;
-        assert.equal(reusedTask.isCompleted(), true);
+        assert.equal(reusedTask.status, 'completed');
         assert.equal(reusedTask.output, null);
         assert.equal(reused.summary.imported, 1);
         const failed: any = {};
-        const failedRunner = source.getTaskRunner({...fx.options, rereadSource: true});
+        const failedRunner = recordRunner(source, {...fx.options, rereadSource: true});
         await assert.rejects(failedRunner.run(failed), /ENOENT/);
         const failedTask: any = failedRunner.tasks.find(task => task.title === 'Fetching content');
-        assert.equal(failedTask.hasFailed(), true);
+        assert.equal(failedTask.status, 'failed');
         assert.match(failedTask.output, /ENOENT/);
         assert.ok(failedTask.output.includes(fx.options.pathToFile));
         closed(failed);
