@@ -61,6 +61,9 @@ It's possible to pass more options, in order to achieve a better migration file 
         - `assets`: Download assets (images, media, files)
         - `web`: No effect; Libsyn episodes are not scraped
         - `none`: Skip all scraping tasks
+- **`--assetConcurrency`**
+    - Maximum assets to download at the same time
+    - number - default: `5`
 - **`--rereadSource`**
     - Fetch the RSS feed again, replacing the stored source while preserving downloaded assets
     - bool - default: `false`

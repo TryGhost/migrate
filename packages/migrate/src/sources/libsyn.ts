@@ -4,7 +4,7 @@ import {stat, rename, rm, mkdir, mkdtemp, opendir} from 'node:fs/promises';
 import {join, resolve, basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {MigrateContext} from '@tryghost/mg-context';
-import type {JsonObject, MappingSummary, MigrateBase} from '@tryghost/mg-context';
+import type {JsonObject, MappingSummary} from '@tryghost/mg-context';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
@@ -30,6 +30,7 @@ interface LibsynRunOptions extends LibsynOptions {
     cache: boolean;
     report: boolean;
     postsPerFile: number;
+    assetConcurrency?: number;
     rereadSource?: boolean;
     cacheName?: string | null;
     tmpPath?: string;
@@ -58,13 +59,6 @@ interface LibsynContext extends RunContext {
     recoveryFile?: string;
     failedReport?: string;
 }
-
-type EntityIterator = 'forEachPost' | 'forEachTag' | 'forEachAuthor';
-type EntityCounter = 'countPosts' | 'countUsedTags' | 'countUsedAuthors';
-type EntityIteratorFn = (
-    callback: (entity: MigrateBase) => Promise<void>,
-    options: {batchSize: number}
-) => Promise<void>;
 
 const getFullTaskRunner = (suppliedOptions: Argv) => {
     const options: LibsynRunOptions = {
@@ -110,6 +104,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                         allowAllDomains: true,
                         retainFailures: false,
                         strictErrors: true,
+                        concurrency: options.assetConcurrency,
                         onFailure: failure =>
                             ctx.migrateContext.recordDiagnostic('operation:warning', failure as unknown as JsonObject)
                     });
@@ -167,34 +162,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: LibsynContext) => !ctx.allowScrape.assets,
-            task: (ctx: LibsynContext, task) =>
-                task.newListr(
-                    (
-                        [
-                            ['Posts', 'forEachPost', 'countPosts'],
-                            ['Tags', 'forEachTag', 'countUsedTags'],
-                            ['Authors', 'forEachAuthor', 'countUsedAuthors']
-                        ] as [string, EntityIterator, EntityCounter][]
-                    ).map(([title, iterate, count]) => ({
-                        title,
-                        task: async (_ctx: unknown, subtask) => {
-                            let processed = 0;
-                            const total = (ctx.migrateContext.db.stmts[count].get() as {count: number}).count;
-                            subtask.title = `${title} (${processed}/${total})`;
-                            await (ctx.migrateContext as unknown as Record<EntityIterator, EntityIteratorFn>)[iterate](
-                                async entity => {
-                                    subtask.output =
-                                        entity.get('slug') || entity.data.title || entity.data.name || entity.ghostId;
-                                    await ctx.assetScraper!.processAssets(entity);
-                                    subtask.title = `${title} (${++processed}/${total})`;
-                                },
-                                {batchSize: 25}
-                            );
-                            subtask.output = null;
-                        }
-                    })),
-                    {concurrent: false, exitOnError: true}
-                )
+            task: (ctx: LibsynContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',
