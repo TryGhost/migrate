@@ -34,7 +34,7 @@ catalog:
   "fast-xml-parser": "5.12.1"
   "fs-extra": "11.4.1"
   "html-entities": "2.6.1"
-  "listr2": "11.4.1"
+  "listr2": "12.1.0"
   "log-update": "8.0.0"
   "markdown-it": "15.2.1"
   "nock": "15.0.7"
