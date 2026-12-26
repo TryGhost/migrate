@@ -1,0 +1,29 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index 7d827a27e47645b4384c9270fae6469ee0c9e35d..e30929cdd77cc6c619fecc3d1719a03b91057126 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,7 +1,10 @@
+-import * as DomUtils from "domutils";
++import * as DomUtilsBase from "domutils";
++import { isTag } from "domhandler";
+ import boolbase from "boolbase";
+ import { compile as compileRaw, compileUnsafe, compileToken, } from "./compile.js";
+ import { getNextSiblings } from "./pseudo-selectors/subselects.js";
++// domutils 4 no longer re-exports isTag from domhandler
++const DomUtils = { ...DomUtilsBase, isTag };
+ const defaultEquals = (a, b) => a === b;
+ const defaultOptions = {
+     adapter: DomUtils,
+diff --git a/lib/index.js b/lib/index.js
+index 0dc6da01a5cb885043363f4fddd197f81c85ddda..9d97f170a423ed1501f98e483c20704250b9099c 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -27,7 +27,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.aliases = exports.pseudos = exports.filters = exports.is = exports.selectOne = exports.selectAll = exports.prepareContext = exports._compileToken = exports._compileUnsafe = exports.compile = void 0;
+-var DomUtils = __importStar(require("domutils"));
++var DomUtils = Object.assign({}, __importStar(require("domutils")), { isTag: require("domhandler").isTag });
+ var boolbase_1 = __importDefault(require("boolbase"));
+ var compile_js_1 = require("./compile.js");
+ var subselects_js_1 = require("./pseudo-selectors/subselects.js");

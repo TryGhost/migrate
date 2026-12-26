@@ -264,7 +264,11 @@ overrides:
   js-yaml@3: 5.6.0
   css-what@<8.1.0: 8.1.0
   parse5@>=7.0.0 <8.1.1: 8.1.1
-  domutils@>=4.0.0 <4.1.0: 4.1.2
+  domutils@<4.1.0: 4.1.2
+
+patchedDependencies:
+  cheerio-select@2.1.0: cb2217765cd4daae0589223fa6c467f06316ca9912041c1eb102dcd90b6faf04
+  css-select@5.2.2: 2988ac79abb51ba4c2c48eae4d8de316bc5003be08396c348ce1661058c41ddc
 
 importers:
 
@@ -4899,9 +4903,6 @@ packages:
   domhandler@6.0.1:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
-
-  domutils@3.2.2:
-    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
 
   domutils@4.1.2:
     resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
@@ -9754,21 +9755,21 @@ snapshots:
       - debug
       - supports-color
 
-  cheerio-select@2.1.0:
+  cheerio-select@2.1.0(patch_hash=cb2217765cd4daae0589223fa6c467f06316ca9912041c1eb102dcd90b6faf04):
     dependencies:
       boolbase: 1.0.0
-      css-select: 5.2.2
+      css-select: 5.2.2(patch_hash=2988ac79abb51ba4c2c48eae4d8de316bc5003be08396c348ce1661058c41ddc)
       css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
 
   cheerio@1.0.0:
     dependencies:
-      cheerio-select: 2.1.0
+      cheerio-select: 2.1.0(patch_hash=cb2217765cd4daae0589223fa6c467f06316ca9912041c1eb102dcd90b6faf04)
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       encoding-sniffer: 0.2.1
       htmlparser2: 9.1.0
       parse5: 8.1.1
@@ -9779,10 +9780,10 @@ snapshots:
 
   cheerio@1.2.0:
     dependencies:
-      cheerio-select: 2.1.0
+      cheerio-select: 2.1.0(patch_hash=cb2217765cd4daae0589223fa6c467f06316ca9912041c1eb102dcd90b6faf04)
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       encoding-sniffer: 0.2.1
       htmlparser2: 10.1.0
       parse5: 8.1.1
@@ -9915,12 +9916,12 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  css-select@5.2.2:
+  css-select@5.2.2(patch_hash=2988ac79abb51ba4c2c48eae4d8de316bc5003be08396c348ce1661058c41ddc):
     dependencies:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       nth-check: 2.1.1
 
   css-select@7.0.0:
@@ -10020,12 +10021,6 @@ snapshots:
   domhandler@6.0.1:
     dependencies:
       domelementtype: 3.0.0
-
-  domutils@3.2.2:
-    dependencies:
-      dom-serializer: 2.0.0
-      domelementtype: 2.3.0
-      domhandler: 5.0.3
 
   domutils@4.1.2:
     dependencies:
@@ -10378,7 +10373,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       entities: 7.0.1
 
   htmlparser2@12.0.0:
@@ -10392,7 +10387,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       entities: 4.5.0
 
   https-proxy-agent@5.0.1(supports-color@7.2.0):
