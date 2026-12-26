@@ -45,6 +45,6 @@
   "dependencies": {
     "@tryghost/mg-utils": "workspace:*",
     "escape-string-regexp": "catalog:",
-    "style-to-object": "2.0.2"
+    "style-to-object": "2.0.3"
   }
 }
