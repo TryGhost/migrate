@@ -16,6 +16,7 @@ overrides:
   "js-yaml@3": "5.6.0"
   "css-what@<8.1.0": "8.1.0"
   "parse5@>=7.0.0 <8.1.1": "8.1.1"
+  "domutils@>=4.0.0 <4.1.0": "4.1.2"
 
 catalog:
   "@tryghost/admin-api": "1.14.17"
