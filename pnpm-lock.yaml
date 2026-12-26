@@ -226,8 +226,8 @@ catalogs:
       specifier: 11.4.1
       version: 11.4.1
     html-entities:
-      specifier: 2.6.0
-      version: 2.6.0
+      specifier: 2.6.1
+      version: 2.6.1
     listr2:
       specifier: 11.4.1
       version: 11.4.1
@@ -510,7 +510,7 @@ importers:
         version: 1.0.1
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
       sanitize-html:
         specifier: 'catalog:'
         version: 2.19.0
@@ -659,7 +659,7 @@ importers:
         version: 0.3.11
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -849,7 +849,7 @@ importers:
         version: 2.0.4
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
       node-email-verifier:
         specifier: 4.0.0
         version: 4.0.0
@@ -1073,7 +1073,7 @@ importers:
         version: 0.3.11
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
       simple-dom:
         specifier: 'catalog:'
         version: 1.4.0
@@ -1159,7 +1159,7 @@ importers:
         version: 2.0.0
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
       simple-dom:
         specifier: 'catalog:'
         version: 1.4.0
@@ -1416,7 +1416,7 @@ importers:
         version: 0.3.11
       html-entities:
         specifier: 'catalog:'
-        version: 2.6.0
+        version: 2.6.1
       markdown-it:
         specifier: 'catalog:'
         version: 15.2.1
@@ -5229,8 +5229,8 @@ packages:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  html-entities@2.6.0:
-    resolution: {integrity: sha512-kig+rMn/QOVRvr7c86gQ8lWXq+Hkv6CbAH1hLu+RG338StTpE8Z0b44SDVaqVu7HGKf27frdmUYEs9hTUX/cLQ==}
+  html-entities@2.6.1:
+    resolution: {integrity: sha512-mmxyZh6DfbtWaS80qiA4FmM74U9SxM72m/MYy27Dz4B/VL2vQ+vIf732aolGGUAlkFlz+yG5YGueGwObLRI06w==}
 
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
@@ -10363,7 +10363,7 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  html-entities@2.6.0: {}
+  html-entities@2.6.1: {}
 
   html-escaper@2.0.2: {}
 
