@@ -3,8 +3,9 @@ import {readFileSync} from 'node:fs';
 import {readdir, copyFile} from 'node:fs/promises';
 import fsUtils from '@tryghost/mg-fs-utils';
 import beehiivApiMembers from '@tryghost/mg-beehiiv-api-members';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
+import {Subtasks} from '@tryghost/mg-queue';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const getTaskRunner = (options: Argv): TaskRunner => {
@@ -24,21 +25,21 @@ const getTaskRunner = (options: Argv): TaskRunner => {
 
                 ctx.result = {};
 
-                task.output = `Workspace initialized at ${ctx.fileCache.cacheDir}`;
+                task.update({output: `Workspace initialized at ${ctx.fileCache.cacheDir}`});
             }
         },
         {
             title: 'Fetching subscriptions from beehiiv API',
             task: async (ctx: RunContext) => {
                 const fetchTasks = await beehiivApiMembers.fetchTasks(options, ctx);
-                return makeTaskRunner(fetchTasks, options);
+                return new Subtasks(fetchTasks, {concurrency: 2, keepOnScreen: true});
             }
         },
         {
             title: 'Mapping subscriptions to Ghost member format',
             task: async (ctx: RunContext) => {
                 const mapTasks = beehiivApiMembers.mapMembersTasks(options, ctx);
-                return makeTaskRunner(mapTasks, options);
+                return new Subtasks(mapTasks, {keepOnScreen: true});
             }
         },
         {
@@ -132,7 +133,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                         await fsUtils.zip.deleteFile(localFilePath);
                     }
 
-                    task.output = `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write and upload ZIP file', error});
                     throw error;
@@ -154,7 +157,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                     );
 
                     ctx.outputFiles = csvFiles.map(f => join(csvFinalPath, f));
-                    task.output = `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write CSV files to output path', error});
                     throw error;
@@ -196,7 +201,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                         await ctx.fileCache.deleteFileOrDir(localFilePath);
                     }
 
-                    task.output = `Successfully written output to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully written output to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write and upload output file', error});
                     throw error;
@@ -217,8 +224,7 @@ const getTaskRunner = (options: Argv): TaskRunner => {
         }
     ];
 
-    // Configure a new Listr task manager, we can use different renderers for different configs
-    return makeTaskRunner(tasks, Object.assign({topLevel: true}, options));
+    return makeTaskRunner(tasks, options);
 };
 
 export default {

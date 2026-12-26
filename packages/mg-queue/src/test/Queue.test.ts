@@ -1726,3 +1726,155 @@ describe('Queue', () => {
         });
     });
 });
+
+describe('streamed subtasks, after and exitOnError', () => {
+    it('reads generated subtasks only as slots free up', async () => {
+        for (const concurrency of [1, 2]) {
+            const renderer = new TestRenderer();
+            let read = 0;
+            let done = 0;
+            let mostAhead = 0;
+            const generate = async function* (): AsyncGenerator<Task> {
+                for (let i = 1; i <= 6; i++) {
+                    read += 1;
+                    mostAhead = Math.max(mostAhead, read - done);
+                    yield {
+                        title: `${i}`,
+                        task: async () => {
+                            await delay(2);
+                            done += 1;
+                        }
+                    };
+                }
+            };
+            const stats = await new Queue({concurrency: 1, renderer}).run([
+                {title: 'parent', task: async () => new Subtasks(generate(), {concurrency})}
+            ]);
+            assert.equal(stats.completed, 7);
+            assert.equal(mostAhead, concurrency);
+            assert.deepEqual(renderer.pendingTitles(), ['parent']);
+            assert.ok(renderer.started.slice(1).every(({parentId}) => parentId === renderer.started[0].taskId));
+        }
+    });
+
+    it('fails the parent when a source fails, once active subtasks have settled', async () => {
+        for (const concurrency of [1, 2]) {
+            let settled = false;
+            const generate = async function* (): AsyncGenerator<Task> {
+                yield {
+                    title: 'slow',
+                    task: async () => {
+                        await delay(10);
+                        settled = true;
+                    }
+                };
+                throw new Error('Read failed');
+            };
+            const {errors} = await new Queue({concurrency: 1}).run([
+                {title: 'parent', task: async () => new Subtasks(generate(), {concurrency})}
+            ]);
+            assert.ok(settled);
+            assert.deepEqual(
+                errors.map(({title, error}) => [title, error.message]),
+                [['parent', 'Read failed']]
+            );
+        }
+    });
+
+    it('runs `after` once subtasks have settled, and fails the parent if it throws', async () => {
+        const order: string[] = [];
+        const {errors} = await new Queue({concurrency: 2}).run([
+            {
+                title: 'parent',
+                task: async () =>
+                    new Subtasks([{title: 'child', task: async () => void order.push('child')}], {
+                        after: async () => {
+                            order.push('after');
+                            throw new Error('Not saved');
+                        }
+                    })
+            }
+        ]);
+        assert.deepEqual(order, ['child', 'after']);
+        assert.deepEqual(
+            errors.map(({title, error}) => [title, error.message]),
+            [['parent', 'Not saved']]
+        );
+    });
+
+    it('starts nothing new after an error with exitOnError, and can be run again', async () => {
+        const fail = async () => {
+            throw new Error('Failed');
+        };
+        const ran: string[] = [];
+        const ok = (title: string): Task => ({title, task: async () => void ran.push(title)});
+        for (const concurrency of [1, 2]) {
+            ran.length = 0;
+            const queue = new Queue({concurrency: 1, exitOnError: true});
+            const tasks: Task[] = [
+                {
+                    title: 'parent',
+                    task: async () =>
+                        new Subtasks(
+                            [
+                                {title: 'bad', task: fail},
+                                {title: 'slow', task: () => delay(5)},
+                                ...['a', 'b', 'c'].map(ok)
+                            ],
+                            {concurrency}
+                        )
+                },
+                ok('next')
+            ];
+            const {errors} = await queue.run(tasks);
+            assert.deepEqual(
+                errors.map(({title}) => title),
+                ['bad']
+            );
+            assert.deepEqual(ran, []);
+            await queue.run([ok('again')]);
+            assert.deepEqual(ran, ['again']);
+        }
+    });
+
+    it('passes on updates, and lets `after` skip a task but not hide its subtask errors', async () => {
+        const updates: TaskInfo[] = [];
+        const renderer = Object.assign(new TestRenderer(), {
+            onTaskUpdate: (info: TaskInfo) => updates.push({...info})
+        });
+        const parent = (title: string, child: Task['task']): Task => ({
+            title,
+            task: async ctx => {
+                ctx.update({title: `${title} (updated)`, output: 'Working'});
+                return new Subtasks([{title: 'child', task: child}], {
+                    keepOnScreen: true,
+                    after: async () => ctx.skip()
+                });
+            }
+        });
+
+        const stats = await new Queue({concurrency: 1, renderer}).run([
+            parent('good', async () => {}),
+            parent('bad', async () => {
+                throw new Error('Failed');
+            })
+        ]);
+
+        assert.deepEqual(
+            updates.map(({title, output}) => [title, output]),
+            [
+                ['good (updated)', 'Working'],
+                ['bad (updated)', 'Working']
+            ]
+        );
+        assert.deepEqual(renderer.skippedTitles(), ['good (updated)']);
+        assert.deepEqual([stats.completed, stats.skipped], [1, 1]);
+        assert.deepEqual(
+            stats.errors.map(({error}) => error.message),
+            ['Failed']
+        );
+        assert.ok(renderer.started.every(({depth, keepOnScreen}) => Boolean(keepOnScreen) === depth > 0));
+        // Updates are optional for renderers
+        await new Queue({concurrency: 1}).run([parent('silent', async () => {})]);
+    });
+});

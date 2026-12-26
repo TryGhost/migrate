@@ -10,6 +10,16 @@ import {
     cachedFetchSegmentMembers
 } from '../lib/fetch.js';
 
+/** A queue task's progress, keeping the last message. */
+const createProgress = () => ({
+    output: '',
+    signal: new AbortController().signal,
+    skip() {},
+    update({output}: {output?: string | null}) {
+        this.output = output ?? '';
+    }
+});
+
 describe('beehiiv API Members Fetch', () => {
     let fetchMock: any;
 
@@ -492,7 +502,7 @@ describe('beehiiv API Members Fetch', () => {
             };
 
             const tasks = await fetchTasks(options, ctx);
-            await tasks[0].task({}, {output: ''});
+            await tasks[0].task(createProgress());
 
             assert.equal(ctx.result.subscriptions.length, 2);
             assert.equal(ctx.result.subscriptions[0].id, 'sub-1');
@@ -526,7 +536,7 @@ describe('beehiiv API Members Fetch', () => {
             };
 
             const tasks = await fetchTasks(options, ctx);
-            await tasks[0].task({}, {output: ''});
+            await tasks[0].task(createProgress());
 
             assert.equal(ctx.result.subscriptions.length, 1);
             assert.equal(ctx.result.subscriptions[0].id, 'cached-sub');
@@ -566,10 +576,10 @@ describe('beehiiv API Members Fetch', () => {
             };
 
             const tasks = await fetchTasks(options, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
             await assert.rejects(async () => {
-                await tasks[0].task({}, mockTask);
+                await tasks[0].task(mockTask);
             }, /Request failed: 500 Internal Server Error/);
 
             assert.ok(mockTask.output.includes('500'));
@@ -602,10 +612,10 @@ describe('beehiiv API Members Fetch', () => {
             };
 
             const tasks = await fetchTasks(options, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
             await assert.rejects(async () => {
-                await tasks[0].task({}, mockTask);
+                await tasks[0].task(mockTask);
             });
 
             assert.equal(mockTask.output, 'Network error string');
@@ -651,7 +661,7 @@ describe('beehiiv API Members Fetch', () => {
             assert.equal(tasks.length, 1);
             assert.ok(tasks[0].title.includes('estimated 0 pages'));
 
-            await tasks[0].task({}, {output: ''});
+            await tasks[0].task(createProgress());
             assert.equal(ctx.result.subscriptions.length, 1);
         });
 
@@ -709,9 +719,9 @@ describe('beehiiv API Members Fetch', () => {
                 result: {}
             };
             const tasks = await fetchTasks({key: 'test-key', id: 'pub-123', segments: true}, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
-            await tasks[1].task({}, mockTask);
+            await tasks[1].task(mockTask);
 
             assert.deepEqual(ctx.result.segmentMemberships, {
                 'sub-1': ['Weekly Readers', 'VIP Readers'],
@@ -760,9 +770,9 @@ describe('beehiiv API Members Fetch', () => {
                 result: {}
             };
             const tasks = await fetchTasks({key: 'test-key', id: 'pub-123', segments: true}, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
-            await tasks[1].task({}, mockTask);
+            await tasks[1].task(mockTask);
 
             assert.deepEqual(ctx.result.segmentMemberships, {});
             assert.equal(mockTask.output, 'Fetched 0 segments and 0 segment memberships');
@@ -795,9 +805,9 @@ describe('beehiiv API Members Fetch', () => {
                 result: {}
             };
             const tasks = await fetchTasks({key: 'test-key', id: 'pub-123', segments: true}, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
-            await assert.rejects(tasks[1].task({}, mockTask), /Request failed: 500 Internal Server Error/);
+            await assert.rejects(tasks[1].task(mockTask), /Request failed: 500 Internal Server Error/);
             assert.equal(mockTask.output, 'Request failed: 500 Internal Server Error');
         });
 

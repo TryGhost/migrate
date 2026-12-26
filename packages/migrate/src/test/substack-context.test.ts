@@ -11,8 +11,9 @@ import {MigrateContext} from '@tryghost/mg-context';
 import {ui} from '@tryghost/pretty-cli';
 import source, {postProcessor, scrapeConfig} from '../sources/substack.js';
 import command from '../commands/substack.js';
+import {recordRunner} from './helpers/record-runner.js';
 
-/** A listr context, as these tests read it back after a run. */
+/** A run's context, as these tests read it back after a run. */
 type Ctx = Record<string, any>;
 
 /** Ghost import JSON tables, by name. */
@@ -131,10 +132,10 @@ describe('Substack context pipeline', () => {
         const fx = await setup([row('1.first'), row('2.second'), row('3.bad', {date: 'never'})]);
         try {
             const first: Ctx = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -160,7 +161,7 @@ describe('Substack context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: Ctx = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -175,9 +176,9 @@ describe('Substack context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Ctx = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /Unable to read zip file/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, [row('4.fourth')]);
@@ -308,19 +309,21 @@ describe('Substack context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: Ctx = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['all'], wait_after_scrape: 1});
             await runner.run(context);
             assert.ok(web.isDone());
             assert.ok(image.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '2 of 2 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (2/2)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://example.substack.com/p/first', null]
             );
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/2 Post', '2/2 Post', '1/6 Tag', '2/6 Tag', '3/6 Tag', '4/6 Tag', '5/6 Tag', '6/6 Tag', '1/1 Author']
+                ['1/9 Post', '2/9 Post', '3/9 Tag', '4/9 Tag', '5/9 Tag', '6/9 Tag', '7/9 Tag', '8/9 Tag', '9/9 Author']
             );
 
             const result = await imported(context);

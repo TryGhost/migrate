@@ -11,6 +11,7 @@ import WebScraper from '@tryghost/mg-webscraper';
 import {MigrateContext} from '@tryghost/mg-context';
 import source, {postProcessor, scrapeConfig} from '../sources/beehiiv.js';
 import command from '../commands/beehiiv.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const SITE = 'https://example.beehiiv.com';
 const COLUMNS = [
@@ -123,10 +124,10 @@ describe('beehiiv CSV context pipeline', () => {
         const fx = await setup([row('first'), row('second'), row('bad', {created_at: 'never'})]);
         try {
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -153,7 +154,7 @@ describe('beehiiv CSV context pipeline', () => {
             // A second run maps the stored records again, even when the CSV has gone.
             await rm(fx.posts);
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, defaultAuthorName: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, defaultAuthorName: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -167,9 +168,9 @@ describe('beehiiv CSV context pipeline', () => {
 
             // --rereadSource reads the CSV again and replaces the stored source.
             const missing: any = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /ENOENT/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeCsv(fx.posts, [row('fourth', {status: 'draft'})]);
@@ -313,7 +314,7 @@ describe('beehiiv CSV context pipeline', () => {
             .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
         try {
             const context: any = {};
-            const runner = source.getTaskRunner({
+            const runner = recordRunner(source, {
                 ...fx.options,
                 zip: false,
                 scrape: ['all'],
@@ -324,24 +325,26 @@ describe('beehiiv CSV context pipeline', () => {
             assert.ok(web.isDone());
             assert.ok(image.isDone());
             const scraping = runner.tasks.find(task => task.title === 'Fetch missing data via WebScraper')!;
+            assert.equal(scraping.output, '4 of 4 posts');
+            // The URL fetched for each post
             assert.deepEqual(
-                scraping.subtasks.map(subtask => [subtask.title, subtask.output]),
-                [['Posts (4/4)', null]]
+                scraping.subtasks.map(subtask => subtask.output),
+                ['https://example.beehiiv.com/p/first', 'https://example.beehiiv.com/p/plain', null, null]
             );
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
                 [
-                    '1/4 Post',
-                    '2/4 Post',
-                    '3/4 Post',
-                    '4/4 Post',
-                    '1/3 Tag',
-                    '2/3 Tag',
-                    '3/3 Tag',
-                    '1/3 Author',
-                    '2/3 Author',
-                    '3/3 Author'
+                    '1/10 Post',
+                    '2/10 Post',
+                    '3/10 Post',
+                    '4/10 Post',
+                    '5/10 Tag',
+                    '6/10 Tag',
+                    '7/10 Tag',
+                    '8/10 Author',
+                    '9/10 Author',
+                    '10/10 Author'
                 ]
             );
 

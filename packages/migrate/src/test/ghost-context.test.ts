@@ -9,6 +9,7 @@ import {ui} from '@tryghost/pretty-cli';
 import ghostSource from '../sources/ghost.js';
 import command from '../commands/ghost.js';
 import nock from 'nock';
+import {recordRunner} from './helpers/record-runner.js';
 
 describe('Ghost API context lifecycle', function () {
     it('reuses originals, remaps every run, stages rereads, and preserves the asset cache', async function () {
@@ -20,7 +21,7 @@ describe('Ghost API context lifecycle', function () {
             tmpPath,
             cacheName: 'test-ghost-source'
         };
-        const task: any = {title: 'Initializing Workspace'};
+        const task: any = {update() {}};
         assert.equal(
             ghostSource.getFullTaskList(options).some(step => step.title === 'Prepare data for export'),
             false
@@ -47,7 +48,7 @@ describe('Ghost API context lifecycle', function () {
             await ghostSource
                 .getFullTaskList(options)
                 .find(step => step.title === 'Map stored Ghost content')!
-                .task(first, {} as any);
+                .task(first, task);
             first.migrateContext.addLink('example.com/old/', '/new/');
             const cacheMarker = join(first.fileCache.tmpDir, 'assets-cache', 'marker.txt');
             await writeFile(cacheMarker, 'cached asset');
@@ -71,7 +72,7 @@ describe('Ghost API context lifecycle', function () {
             await ghostSource
                 .getFullTaskList(options)
                 .find(step => step.title === 'Map stored Ghost content')!
-                .task(second, {} as any);
+                .task(second, task);
             assert.equal((await second.migrateContext.getAllPosts())[0].data.title, 'Original Ghost post');
             second.assetScraper.close();
             await second.migrateContext.close();
@@ -378,7 +379,7 @@ describe('Ghost API context pipeline edge cases', () => {
             ghostApi([ghostPost(1)]);
             process.chdir(fx.directory);
             const context: any = {};
-            const runner = ghostSource.getTaskRunner({
+            const runner = recordRunner(ghostSource, {
                 ...fx.options,
                 cacheName: undefined,
                 outputPath: undefined,

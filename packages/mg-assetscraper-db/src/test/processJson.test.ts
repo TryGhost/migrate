@@ -4,9 +4,10 @@ import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Listr} from 'listr2';
 import fsUtils from '@tryghost/mg-fs-utils';
 import AssetScraper from '../index.js';
+import {createDisplayRunner} from './helpers.js';
 
 const fixtures = fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url));
 const exportPath = join(fixtures, 'ghost-files.json');
@@ -74,35 +75,33 @@ describe('processJson', () => {
     };
 
     const run = async () => {
-        const runner = makeTaskRunner(
-            {title: 'Download assets', task: (_ctx: any, task: any) => scraper.processJson(task)},
-            {renderer: 'silent', topLevel: true}
-        );
+        const runner = createDisplayRunner(task => scraper.processJson(task));
         await runner.run();
-        return (runner.tasks[0].subtasks ?? []).map(({title}: any) => title);
+        return runner.getDisplay();
     };
 
     const runAndRead = async () => {
-        const titles = await run();
+        const display = await run();
         const outputPath = join(tmpPath, 'output.json');
         await scraper.writeUpdatedJson(outputPath);
-        return {titles, data: readData(outputPath)};
+        return {display, data: readData(outputPath)};
     };
 
     it('downloads and replaces every asset, with numbered tasks', async () => {
         await init(new AssetScraper(fileCache, exportPath, {domains: [cdn], baseUrl, concurrency: 1}));
 
-        const {titles, data} = await runAndRead();
+        const {display, data} = await runAndRead();
 
-        assert.deepEqual(titles, [
-            '1/2: Post: Lorem Ipsum - lorem-ipsum',
-            '2/2: Post: Dolor - dolor',
-            '1/1: Tag: News - news',
-            '1/1: Author: Alice - alice',
-            '1/1: Newsletter: Weekly - weekly',
-            '1/1: Snippet: Signature',
-            'Site settings',
-            'Theme settings'
+        assert.deepEqual(display, [
+            '→ 2 posts, 1 tag, 1 author, 1 newsletter, 1 snippet, site settings, theme settings',
+            '✓ 1/8: Post: Lorem Ipsum - lorem-ipsum',
+            '✓ 2/8: Post: Dolor - dolor',
+            '✓ 3/8: Tag: News - news',
+            '✓ 4/8: Author: Alice - alice',
+            '✓ 5/8: Newsletter: Weekly - weekly',
+            '✓ 6/8: Snippet: Signature',
+            '✓ 7/8: Site settings',
+            '✓ 8/8: Theme settings'
         ]);
         assert.deepEqual(requested, allFiles);
         assert.deepEqual(scraper.failedDownloads, []);
@@ -165,10 +164,10 @@ describe('processJson', () => {
         missing = siteFiles;
         await init(new AssetScraper(fileCache, exportPath, {baseUrl}));
 
-        const {titles, data} = await runAndRead();
+        const {display, data} = await runAndRead();
 
         assert.deepEqual(data, readData(exportPath));
-        assert.equal(titles[0], '1/2: Post: Lorem Ipsum - lorem-ipsum (4 failed)');
+        assert.equal(display[1], '✓ 1/8: Post: Lorem Ipsum - lorem-ipsum (4 failed)');
         assert.deepEqual(scraper.failedDownloads.map(({url}) => url).sort(), [...siteFiles].sort());
     });
 
@@ -271,7 +270,13 @@ describe('processJson', () => {
 
         for (const ctx of [data, {result: {data: nested}}]) {
             await init(new AssetScraper(fileCache, {domains: [cdn]}, ctx));
-            assert.deepEqual(await run(), ['1/1: Post: Lorem', '1/1: Tag: News', 'Site settings', 'Theme settings']);
+            assert.deepEqual(await run(), [
+                '→ 1 post, 1 tag, site settings, theme settings',
+                '✓ 1/4: Post: Lorem',
+                '✓ 2/4: Tag: News',
+                '✓ 3/4: Site settings',
+                '✓ 4/4: Theme settings'
+            ]);
             scraper.close();
         }
 
@@ -291,13 +296,12 @@ describe('processJson', () => {
         const posts = [{id: 10, title: 'Lorem'}, {title: 'No ID'}, {title: 'No ID either'}];
         await init(new AssetScraper(fileCache, options, {posts, posts_meta: meta}));
 
-        const titles = await run();
-
-        assert.deepEqual(titles, [
-            '1/3: Post: Lorem',
-            '2/3: Post: No ID',
-            '3/3: Post: No ID either',
-            '1/1: Post meta: 2'
+        assert.deepEqual(await run(), [
+            '→ 3 posts, 1 post meta',
+            '✓ 1/4: Post: Lorem',
+            '✓ 2/4: Post: No ID',
+            '✓ 3/4: Post: No ID either',
+            '✓ 4/4: Post meta: 2'
         ]);
         assert.deepEqual(requested, [`${cdn}/1.jpg`, `${cdn}/3.jpg`, `${cdn}/2.jpg`]);
         for (const {id, og_image: ogImage} of meta) {
@@ -310,21 +314,60 @@ describe('processJson', () => {
         const settings = {key: 'codeinjection_foot', value: null};
 
         // Nested as gctools does it
-        const runner = makeTaskRunner(
-            {
-                title: 'Fetch assets',
-                task: (_ctx: any, task: any) =>
-                    task.newListr(scraper.getTasks(), {exitOnError: false, concurrent: false})
-            },
-            {renderer: 'silent', topLevel: true}
+        const outputs: unknown[] = [];
+        const runner = new Listr(
+            [
+                {
+                    title: 'Fetch assets',
+                    task: (_ctx, task) => {
+                        const [assets] = scraper.getTasks();
+                        return task.newListr(
+                            [
+                                {
+                                    title: assets.title,
+                                    task: (ctx, assetsTask) =>
+                                        assets.task(ctx, {
+                                            set output(output: any) {
+                                                outputs.push(output);
+                                                assetsTask.output = output;
+                                            }
+                                        })
+                                }
+                            ],
+                            {exitOnError: false, concurrent: false}
+                        );
+                    }
+                }
+            ],
+            {renderer: 'silent'}
         );
         await runner.run();
 
         assert.deepEqual(requested, allFiles);
         assert.equal(runner.tasks[0].subtasks[0].title, 'Assets');
-        assert.equal(runner.tasks[0].subtasks[0].subtasks.length, 8);
+        assert.equal(runner.tasks[0].subtasks[0].isCompleted(), true);
+        assert.equal(outputs[0], '1/8: Post: Lorem Ipsum - lorem-ipsum');
+        assert.ok(outputs.includes(`3/8: Tag: News - news: 1/1: ${baseUrl}/content/images/tag.jpg`));
+        assert.equal(outputs.at(-1), null);
         await scraper.doSettingsObject([settings as any]);
         assert.equal(settings.value, null);
+    });
+
+    it('counts failed downloads from `getTasks()`, and throws other errors', async () => {
+        const ctx = {posts: [{title: 'Lorem', feature_image: `${cdn}/post.jpg`}]};
+        await init(new AssetScraper(fileCache, {domains: [cdn], strictErrors: true}, ctx));
+        missing.push(`${cdn}/post.jpg`);
+        const task: {output?: unknown} = {};
+        await scraper.getTasks()[0].task({}, task);
+        assert.equal(task.output, '1 failed');
+
+        scraper.close();
+        await init(new AssetScraper(fileCache, exportPath, {domains: [cdn], baseUrl, strictErrors: true}));
+        missing.length = 0;
+        scraper.storeMediaLocally = async () => {
+            throw new Error('Disk full');
+        };
+        await assert.rejects(scraper.getTasks()[0].task({}, task), /Disk full/);
     });
 
     it('rejects a `baseUrl` that is not a full URL', () => {
