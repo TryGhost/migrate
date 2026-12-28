@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-blogger",
-  "version": "0.12.14",
+  "version": "0.12.15",
   "description": "Migrate content from the Blogger API to Ghost",
   "repository": {
     "type": "git",

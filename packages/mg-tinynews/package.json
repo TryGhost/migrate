@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-tinynews",
-  "version": "0.11.14",
+  "version": "0.11.15",
   "description": "Migrate content from a Tiny News export to Ghost",
   "repository": {
     "type": "git",

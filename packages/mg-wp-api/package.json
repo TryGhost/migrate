@@ -1,6 +1,6 @@
 {
   "name": "@tryghost/mg-wp-api",
-  "version": "0.24.14",
+  "version": "0.24.15",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TryGhost/migrate.git",
