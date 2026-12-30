@@ -48,6 +48,6 @@
     "@tryghost/errors": "catalog:",
     "@tryghost/string": "catalog:",
     "omit-empty": "1.0.0",
-    "scrape-it": "6.2.0"
+    "scrape-it": "6.2.1"
   }
 }
