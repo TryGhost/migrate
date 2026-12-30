@@ -258,7 +258,7 @@ catalogs:
 
 overrides:
   glob@>=9.0.0 <=14.0.1: 15.0.10
-  minimatch@>=7.0.0 <11.0.10: 11.0.22
+  minimatch@>=7.0.0 <11.0.10: 11.0.25
   parse-link-header: ^2.0.0
   form-data: ^4.0.6
   js-yaml@3: 5.6.1
@@ -2665,6 +2665,9 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.11':
     resolution: {integrity: sha512-sOusAQgGncjOTVw+B4F9fZOiyW4Azu+iMCg7zGOSCCUE6G3NgYL7FITkl2vb1sKbSTbZq+7vbd9OYqcGi4ls2g==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
 
   '@istanbuljs/schema@0.1.6':
     resolution: {integrity: sha512-+Sg6GCR/wy1oSmQDFq4LQDAhm3ETKnorxN+y5nbLULOR3P0c14f2Wurzj3/xqPXtasLFfHd5iRFQ7AJt4KH2cw==}
@@ -5743,12 +5746,12 @@ packages:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
     engines: {node: '>=18'}
 
-  minimatch@11.0.22:
-    resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.23:
     resolution: {integrity: sha512-WHiydKyU5ZyO/Oyu3Cvgzx/P6Gxh8B7Gef9f+AprkOKVyFkCFuxPxvf1zCG1RUiQ1XkKINqazRCtpQSWgAm4Hw==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.25:
+    resolution: {integrity: sha512-Oru0C4Ixg+f5WOkcNlaA3a3ZSsLFuCcAlQ0WLA38XtPK55REJF5HwH2nU/c2uCwdDf4vpzrXsYQ/Bx4oigVlVA==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -7801,6 +7804,8 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.11': {}
 
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
+
   '@istanbuljs/schema@0.1.6': {}
 
   '@jest/diff-sequences@30.3.0': {}
@@ -7905,7 +7910,7 @@ snapshots:
     dependencies:
       ejs: 5.0.1
       esquery: 1.7.0
-      minimatch: 11.0.22
+      minimatch: 11.0.25
       nx: 24.2.1(typescript@7.1.2)
       semver: 7.8.6
       tslib: 2.9.1
@@ -10999,14 +11004,14 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
-  minimatch@11.0.22:
+  minimatch@11.0.23:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.11
       brace-expansion: 5.1.6
 
-  minimatch@11.0.23:
+  minimatch@11.0.25:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.11
+      '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
 
   minimist@1.2.8: {}
@@ -11106,7 +11111,7 @@ snapshots:
       json5: 2.2.3
       jsonc-parser: 3.3.1
       lines-and-columns: 2.0.3
-      minimatch: 11.0.22
+      minimatch: 11.0.25
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
@@ -11410,7 +11415,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.22
+      minimatch: 11.0.25
 
   regenerate-unicode-properties@10.3.0:
     dependencies:
@@ -11798,7 +11803,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 15.0.10
-      minimatch: 11.0.22
+      minimatch: 11.0.25
 
   text-decoder@1.2.7:
     dependencies:
