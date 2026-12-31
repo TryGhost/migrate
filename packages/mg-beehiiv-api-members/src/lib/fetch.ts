@@ -1,4 +1,5 @@
 import errors from '@tryghost/errors';
+import type {Task} from '@tryghost/mg-queue';
 import type {
     BeehiivPublicationResponse,
     BeehiivSegment,
@@ -221,10 +222,10 @@ export const fetchTasks = async (options: any, ctx: any) => {
     const totalSubscriptions = (await discover(options.key, options.id)) ?? 0;
     const estimatedPages = totalSubscriptions > 0 ? Math.ceil(totalSubscriptions / API_LIMIT) : 0;
 
-    const tasks = [
+    const tasks: Task[] = [
         {
             title: `Fetching subscriptions (estimated ${estimatedPages} pages)`,
-            task: async (_: any, task: any) => {
+            task: async progress => {
                 let cursor: string | null = null;
                 let hasMore = true;
                 let cursorIndex = 0;
@@ -246,14 +247,16 @@ export const fetchTasks = async (options: any, ctx: any) => {
                         cursor = response.next_cursor;
                         cursorIndex += 1;
 
-                        task.output = `Fetched ${ctx.result.subscriptions.length} of ${totalSubscriptions} subscriptions`;
+                        progress.update({
+                            output: `Fetched ${ctx.result.subscriptions.length} of ${totalSubscriptions} subscriptions`
+                        });
                     } catch (error) {
-                        task.output = getErrorMessage(error);
+                        progress.update({output: getErrorMessage(error)});
                         throw error;
                     }
                 }
 
-                task.output = `Fetched ${ctx.result.subscriptions.length} subscriptions`;
+                progress.update({output: `Fetched ${ctx.result.subscriptions.length} subscriptions`});
             }
         }
     ];
@@ -261,7 +264,7 @@ export const fetchTasks = async (options: any, ctx: any) => {
     if (options.segments) {
         tasks.push({
             title: 'Fetching segments and segment memberships',
-            task: async (_: any, task: any) => {
+            task: async progress => {
                 try {
                     const segments = await fetchSegments({
                         fileCache: ctx.fileCache,
@@ -281,9 +284,11 @@ export const fetchTasks = async (options: any, ctx: any) => {
                         (total, segmentNames) => total + segmentNames.length,
                         0
                     );
-                    task.output = `Fetched ${segments.length} segments and ${membershipCount} segment memberships`;
+                    progress.update({
+                        output: `Fetched ${segments.length} segments and ${membershipCount} segment memberships`
+                    });
                 } catch (error) {
-                    task.output = getErrorMessage(error);
+                    progress.update({output: getErrorMessage(error)});
                     throw error;
                 }
             }

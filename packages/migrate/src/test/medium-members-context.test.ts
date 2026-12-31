@@ -8,7 +8,7 @@ import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/medium-members.js';
 import command from '../commands/medium-members.js';
 
-/** A listr context, as these tests read it back after a run. */
+/** A run's context, as these tests read it back after a run. */
 type Ctx = Record<string, any>;
 
 /** Write a Medium members export to a new directory, and return the options to migrate it. */

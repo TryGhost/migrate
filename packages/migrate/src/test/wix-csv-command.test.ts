@@ -55,7 +55,7 @@ describe('Wix CSV command', function () {
             errors: [],
             linkFixer: null
         };
-        const task: any = {};
+        const task: any = {update() {}};
         const OriginalFileCache = wixCSVSource.dependencies.FileCache;
         const OriginalAssetScraper = wixCSVSource.dependencies.AssetScraper;
         const OriginalLinkFixer = wixCSVSource.dependencies.LinkFixer;

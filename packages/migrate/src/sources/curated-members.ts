@@ -2,9 +2,9 @@ import {join} from 'node:path';
 import {readdir, copyFile} from 'node:fs/promises';
 import fsUtils from '@tryghost/mg-fs-utils';
 import csvIngest from '@tryghost/mg-curated-members-csv';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
 import type {CuratedMember, CuratedMembers, CuratedMembersOptions} from '@tryghost/mg-curated-members-csv';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
@@ -53,7 +53,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                 // 0. Prep a file cache for the work we are about to do.
                 ctx.fileCache = new fsUtils.FileCache(options.pathToFile, {contentDir: false});
 
-                task.output = `Workspace initialized at ${ctx.fileCache.cacheDir}`;
+                task.update({output: `Workspace initialized at ${ctx.fileCache.cacheDir}`});
             }
         },
         {
@@ -128,7 +128,9 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         ctx.fileCache.zipDir,
                         `gh-members-${ctx.fileCache.cacheName}-${Date.now()}.zip`
                     );
-                    task.output = `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push(error);
                     throw error;
@@ -150,7 +152,9 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     );
 
                     ctx.outputFiles = csvFiles.map(f => join(csvFinalPath, f));
-                    task.output = `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write CSV files to output path', error});
                     throw error;
@@ -171,8 +175,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         }
     ];
 
-    // Configure a new Listr task manager, we can use different renderers for different configs
-    return makeTaskRunner(tasks, Object.assign({topLevel: true}, options));
+    return makeTaskRunner(tasks, options);
 };
 
 export default {

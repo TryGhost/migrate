@@ -8,12 +8,12 @@ import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map, sourceUrl} from '@tryghost/mg-tinynews';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {Readable} from 'node:stream';
 import type {JsonObject, MappingSummary, PostContext} from '@tryghost/mg-context';
 import type {ScrapeResponse} from '@tryghost/mg-webscraper';
 import type {TinyNewsInput, TinyNewsOptions} from '@tryghost/mg-tinynews';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
@@ -149,21 +149,16 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: TinyNewsContext, task: TaskWrapper) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        const input = Object.fromEntries(
-                            INPUT_FILES.filter(option => options[option]).map(option => [option, options[option]])
-                        ) as TinyNewsInput;
-                        task.output = `Reading ${Object.values(input).join(', ')}`;
-                        await ingest(input, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
-                    } else {
-                        task.output = 'Reading stored Tiny News content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    const input = Object.fromEntries(
+                        INPUT_FILES.filter(option => options[option]).map(option => [option, options[option]])
+                    ) as TinyNewsInput;
+                    task.update({output: `Reading ${Object.values(input).join(', ')}`});
+                    await ingest(input, ctx.migrateContext, {replace: Boolean(options.rereadSource)});
+                } else {
+                    task.update({output: 'Reading stored Tiny News content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -189,7 +184,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Tiny News item was invalid. See the migration report.');
                 }
@@ -208,7 +203,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     if (!url) {
                         return;
                     }
-                    subtask.output = url;
+                    subtask.update({output: url});
                     // Fetch failures are optional; setter errors are not.
                     let response: ScrapeResponse;
                     try {
@@ -234,35 +229,13 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                         }
                     }
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = (ctx.migrateContext.db.stmts.countPosts.get() as {count: number}).count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async post => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, task, scrape);
             }
         },
         {
             title: 'Fetch images via AssetScraper',
             skip: (ctx: TinyNewsContext) => !ctx.allowScrape.assets,
-            task: (ctx: TinyNewsContext, task: TaskWrapper) =>
-                ctx.assetScraper!.processContext(ctx.migrateContext, task)
+            task: (ctx: TinyNewsContext, task) => ctx.assetScraper!.processContext(ctx.migrateContext, task)
         },
         {
             title: 'Update links in HTML via LinkFixer',
@@ -357,7 +330,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: Partial<TinyNewsContext> = {errors: [], warnings: []}) => {
         let succeeded = false;

@@ -1,11 +1,20 @@
 /* c8 ignore start */
-import type {makeTaskRunner, TaskRunner} from '@tryghost/listr-smart-renderer';
+import type {Subtasks, TaskContext} from '@tryghost/mg-queue';
 
-/** The listr task list a source's getTaskRunner returns. */
-export type {TaskRunner};
+/** What a source's getTaskRunner returns. */
+export interface TaskRunner {
+    /** Resolves with the context, or throws the first error. */
+    run: (context?: any) => Promise<any>;
+}
 
-/** One listr task, as makeTaskRunner takes them. */
-export type Task = Extract<Parameters<typeof makeTaskRunner>[0], unknown[]>[number];
+/** One step of a migration. Steps run in order, and are given the shared context when they do. */
+export interface Task {
+    title: string;
+    /** Leave the step out entirely, rather than showing it as skipped. */
+    enabled?: () => boolean;
+    skip?: (ctx: any) => boolean;
+    task: (ctx: any, task: TaskContext) => void | Subtasks | Promise<void | Subtasks>;
+}
 
 /** A CLI option, as commands declare it and sywac receives it. */
 export interface CommandOption {

@@ -171,4 +171,21 @@ describe('VerboseRenderer', () => {
 
         mock.reset();
     });
+
+    it('logs messages, and only one line for each error without errorDetails', t => {
+        const logs: string[] = [];
+        t.mock.method(console, 'log', (msg: string) => logs.push(msg));
+        const renderer = new VerboseRenderer({errorDetails: false});
+        const error = new Error('Disk full');
+
+        renderer.onTaskUpdate({...info('my-task', 1), output: '3 imported'});
+        renderer.onTaskUpdate({...info('my-task', 1), output: null});
+        renderer.onTaskError(info('my-task'), error);
+        renderer.onQueueEnd({completed: 0, skipped: 0, errors: [{title: 'my-task', error}]});
+
+        assert.equal(logs.length, 4);
+        assert.equal(logs[0], '  [OUTPUT] my-task: 3 imported');
+        assert.equal(logs[2], '  Disk full');
+        assert.match(logs[3], /Failed: 1/);
+    });
 });

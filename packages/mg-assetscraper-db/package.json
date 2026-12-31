@@ -47,8 +47,8 @@
   },
   "dependencies": {
     "@tryghost/errors": "catalog:",
-    "@tryghost/listr-smart-renderer": "workspace:*",
     "@tryghost/mg-fs-utils": "workspace:*",
+    "@tryghost/mg-queue": "workspace:*",
     "@tryghost/string": "catalog:",
     "escape-string-regexp": "catalog:",
     "file-type": "22.4.0",

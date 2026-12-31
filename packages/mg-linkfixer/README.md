@@ -52,41 +52,45 @@ const linkFixer = new LinkFixer();
 linkFixer.buildMap(ctx);
 
 // After converting to Ghost JSON format, fix links in the output.
-// `task` is a Listr task reference (used for skip messaging when the link map is empty).
+// `task` is the running task (used to skip it when the link map is empty).
 const tasks = linkFixer.fix(ctx, task);
 ```
 
 ### Integration with a migration pipeline
 
-LinkFixer is typically used as part of a Listr task chain in a source adapter:
+LinkFixer is typically used as one of the [mg-queue](../mg-queue) tasks in a source adapter:
 
 ```javascript
 import LinkFixer from '@tryghost/mg-linkfixer';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue, Subtasks} from '@tryghost/mg-queue';
+
+const ctx = {};
 
 const tasks = [
     {
         title: 'Initialise',
-        task: (ctx) => {
+        task: async () => {
             ctx.linkFixer = new LinkFixer();
         }
     },
     // ... ingest and format data ...
     {
         title: 'Build Link Map',
-        task: (ctx) => {
+        task: async () => {
             ctx.linkFixer.buildMap(ctx);
         }
     },
     // ... convert to Ghost JSON, scrape assets, etc. ...
     {
         title: 'Update links in content via LinkFixer',
-        task: (ctx, task) => {
-            let subtasks = ctx.linkFixer.fix(ctx, task);
-            return makeTaskRunner(subtasks, options);
+        task: async (task) => {
+            return new Subtasks(ctx.linkFixer.fix(ctx, task));
         }
     }
 ];
+
+const queue = new Queue({concurrency: 1, exitOnError: true, renderer: 'dynamic'});
+await queue.run(tasks);
 ```
 
 ### Per-post usage with MigrateContext
@@ -149,7 +153,7 @@ There are two API paths depending on how your pipeline is structured:
 
 1. **`buildMap(ctx)`** iterates over all posts in `ctx.result.posts` (or `ctx.data.posts`) and builds an in-memory mapping of original URLs to their new relative paths. Each post's own URL domain is used for dated permalink detection. Tags are mapped to `/tag/{slug}/` and authors to `/author/{slug}/`. Both `http` and `https` variants of each URL are handled.
 2. **`expandForDomains(urls)`** cross-populates the link map so every known path is reachable via every provided domain. Call after `buildMap` when the source site used multiple domains.
-3. **`fix(ctx, task)`** returns an array of Listr-compatible task objects. Each task processes one content field (HTML or Lexical) from one post, scanning for links that match the map and replacing them with the relative path.
+3. **`fix(ctx, task)`** returns an array of task objects for `mg-queue`. Each task processes one content field (HTML or Lexical) from one post, scanning for links that match the map and replacing them with the relative path.
 4. **`processHTML(html)`** parses the HTML, finds all `<a>` elements, cleans each `href` (stripping protocol and query parameters), and replaces it if found in the link map.
 5. **`processLexical(lexical)`** parses the Lexical JSON and recursively replaces any `url` property values that match the link map.
 

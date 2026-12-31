@@ -37,7 +37,6 @@
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@tryghost/listr-smart-renderer": "workspace:*",
     "@tryghost/mg-assetscraper-db": "workspace:*",
     "@tryghost/mg-beehiiv": "workspace:*",
     "@tryghost/mg-beehiiv-members": "workspace:*",
@@ -63,6 +62,7 @@
     "@tryghost/mg-medium-members": "workspace:*",
     "@tryghost/mg-squarespace-xml": "workspace:*",
     "@tryghost/mg-stripe": "workspace:*",
+    "@tryghost/mg-queue": "workspace:*",
     "@tryghost/mg-substack": "workspace:*",
     "@tryghost/mg-substack-members-csv": "workspace:*",
     "@tryghost/mg-tinynews": "workspace:*",

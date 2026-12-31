@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@tryghost/errors": "catalog:",
+    "@tryghost/mg-queue": "workspace:*",
     "@tryghost/string": "0.3.11"
   }
 }

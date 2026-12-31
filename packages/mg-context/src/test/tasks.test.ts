@@ -2,34 +2,36 @@ import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {tmpdir} from 'node:os';
 import {readFile, unlink} from 'node:fs/promises';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue, Subtasks} from '@tryghost/mg-queue';
+import type {Task} from '@tryghost/mg-queue';
 import {MigrateContext} from '../index.js';
 
 describe('MigrateContext as tasks', () => {
     it('Runs tasks', async () => {
-        let tasks = [];
+        const context: any = {
+            MGContext: new MigrateContext()
+        };
+        const tasks: Task[] = [];
 
         tasks.push({
             title: 'Init context',
-            task: async (ctx: any) => {
-                await ctx.MGContext.init();
+            task: async () => {
+                await context.MGContext.init();
             }
         });
 
         tasks.push({
             title: 'Make posts',
-            task: async (ctx: any) => {
-                // eslint-disable-line no-unused-vars
-                let subTasks = [];
+            task: async () => {
+                const subTasks: Task[] = [];
 
                 for (let i = 0; i < 2; i++) {
                     subTasks.push({
                         title: `Task ${i + 1}`,
-                        task: async (ctx: any) => {
-                            // eslint-disable-line no-shadow
+                        task: async () => {
                             await new Promise(r => setTimeout(r, 50)); // eslint-disable-line no-promise-executor-return
 
-                            const post = await ctx.MGContext.addPost();
+                            const post = await context.MGContext.addPost();
                             post.set('title', `My Post ${i + 1}`);
                             post.set('slug', `my-post-${i + 1}`);
                             post.set('status', 'draft');
@@ -37,19 +39,19 @@ describe('MigrateContext as tasks', () => {
                             post.set('updated_at', new Date(`2023-11-28T12:0${i + 1}:03.000Z`));
                             post.set('published_at', new Date(`2023-11-28T12:0${i + 1}:02.000Z`));
                             post.set('html', `<p>My Post content ${i + 1}</p>`);
-                            await post.save(ctx.MGContext.db);
+                            await post.save(context.MGContext.db);
                         }
                     });
                 }
 
-                return makeTaskRunner(subTasks);
+                return new Subtasks(subTasks, {concurrency: 3});
             }
         });
 
         tasks.push({
             title: 'Add tag & author to all',
-            task: async (ctx: any) => {
-                await ctx.MGContext.forEachPost(async (post: any) => {
+            task: async () => {
+                await context.MGContext.forEachPost(async (post: any) => {
                     post.addTag({
                         name: 'My Tag',
                         slug: 'my-tag'
@@ -61,49 +63,41 @@ describe('MigrateContext as tasks', () => {
                         email: 'jane@example.com'
                     });
 
-                    await post.save(ctx.MGContext.db);
+                    await post.save(context.MGContext.db);
                 });
             }
         });
 
         tasks.push({
             title: 'Add tag to second',
-            task: async (ctx: any) => {
-                const selectPost = await ctx.MGContext.findPosts({title: 'My Post 2'});
+            task: async () => {
+                const selectPost = await context.MGContext.findPosts({title: 'My Post 2'});
 
                 selectPost[0].addTag({
                     name: 'Second Tag',
                     slug: 'second-tag'
                 });
 
-                await selectPost[0].save(ctx.MGContext.db);
+                await selectPost[0].save(context.MGContext.db);
             }
         });
 
         tasks.push({
             title: 'Get JSON',
-            task: async (ctx: any) => {
-                ctx.writtenFiles = await ctx.MGContext.writeGhostJson(tmpdir(), {filename: 'tasks-test'});
+            task: async () => {
+                context.writtenFiles = await context.MGContext.writeGhostJson(tmpdir(), {filename: 'tasks-test'});
             }
         });
 
         tasks.push({
             title: 'Close context',
-            task: async (ctx: any) => {
-                await ctx.MGContext.close();
+            task: async () => {
+                await context.MGContext.close();
             }
         });
 
-        let taskRunner = makeTaskRunner(tasks, {
-            concurrent: false,
-            renderer: 'silent'
-        });
-
-        let context: any = {
-            MGContext: new MigrateContext()
-        };
-
-        await taskRunner.run(context);
+        const {errors} = await new Queue({concurrency: 1, exitOnError: true}).run(tasks);
+        assert.deepEqual(errors, []);
 
         const json = JSON.parse(await readFile(context.writtenFiles[0].path, 'utf-8'));
         const data = json.data;

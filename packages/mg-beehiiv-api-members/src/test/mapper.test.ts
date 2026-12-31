@@ -3,6 +3,16 @@ import {describe, it} from 'node:test';
 import {extractName, mapSubscription, mapSubscriptions, mapMembersTasks} from '../lib/mapper.js';
 import type {BeehiivSubscription} from '../lib/types.js';
 
+/** A queue task's progress, keeping the last message. */
+const createProgress = () => ({
+    output: '',
+    signal: new AbortController().signal,
+    skip() {},
+    update({output}: {output?: string | null}) {
+        this.output = output ?? '';
+    }
+});
+
 describe('beehiiv API Members Mapper', () => {
     const premiumTier = {
         id: 'tier-123',
@@ -471,8 +481,8 @@ describe('beehiiv API Members Mapper', () => {
             };
 
             const tasks = mapMembersTasks({}, ctx);
-            const mockTask = {output: ''};
-            await tasks[0].task({}, mockTask);
+            const mockTask = createProgress();
+            await tasks[0].task(mockTask);
 
             assert.ok(ctx.result.members);
             assert.equal(ctx.result.members.free.length, 1);
@@ -486,8 +496,8 @@ describe('beehiiv API Members Mapper', () => {
             const ctx: any = {result: {subscriptions: []}};
 
             const tasks = mapMembersTasks({}, ctx);
-            const mockTask = {output: ''};
-            await tasks[0].task({}, mockTask);
+            const mockTask = createProgress();
+            await tasks[0].task(mockTask);
 
             assert.deepEqual(ctx.result.members, {free: [], paid: []});
         });
@@ -496,8 +506,8 @@ describe('beehiiv API Members Mapper', () => {
             const ctx: any = {result: {}};
 
             const tasks = mapMembersTasks({}, ctx);
-            const mockTask = {output: ''};
-            await tasks[0].task({}, mockTask);
+            const mockTask = createProgress();
+            await tasks[0].task(mockTask);
 
             assert.deepEqual(ctx.result.members, {free: [], paid: []});
         });
@@ -510,10 +520,10 @@ describe('beehiiv API Members Mapper', () => {
             };
 
             const tasks = mapMembersTasks({}, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
             await assert.rejects(async () => {
-                await tasks[0].task({}, mockTask);
+                await tasks[0].task(mockTask);
             });
 
             assert.ok(mockTask.output.length > 0);
@@ -531,10 +541,10 @@ describe('beehiiv API Members Mapper', () => {
             };
 
             const tasks = mapMembersTasks({}, ctx);
-            const mockTask = {output: ''};
+            const mockTask = createProgress();
 
             await assert.rejects(async () => {
-                await tasks[0].task({}, mockTask);
+                await tasks[0].task(mockTask);
             });
 
             assert.equal(mockTask.output, 'Custom string error');

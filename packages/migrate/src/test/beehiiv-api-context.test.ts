@@ -10,6 +10,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {MigrateContext} from '@tryghost/mg-context';
 import source from '../sources/beehiiv-api.js';
 import command from '../commands/beehiiv-api.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const PUB = 'pub_00000000-0000-0000-0000-000000000001';
 const KEY = 'test-key';
@@ -131,10 +132,10 @@ describe('beehiiv API context pipeline', () => {
             posts.push(post('undated', {publish_date: null, created: null}));
             const requests = beehiiv(posts);
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 10});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 10});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 12, imported: 11, skipped: 1});
@@ -170,7 +171,7 @@ describe('beehiiv API context pipeline', () => {
             // A second run maps the stored records again; the API is no longer reachable.
             nock.cleanAll();
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({
+            const reusedRunner = recordRunner(source, {
                 ...fx.options,
                 zip: false,
                 addTag: 'Rerun',
@@ -231,9 +232,9 @@ describe('beehiiv API context pipeline', () => {
                 .get(/.*/)
                 .reply(500, {errors: [{message: 'Server down'}]});
             const failed: any = {};
-            const runner = source.getTaskRunner({...fx.options, rereadSource: true});
+            const runner = recordRunner(source, {...fx.options, rereadSource: true});
             await assert.rejects(runner.run(failed), /Request failed: 500/);
-            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(failed.failedReport)).size > 0);
             closed(failed);
         } finally {
@@ -296,13 +297,13 @@ describe('beehiiv API context pipeline', () => {
                 .get('/uploads/asset/file/2/body.jpg')
                 .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, zip: false, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, zip: false, scrape: ['assets']});
             await runner.run(context);
             assert.ok(images.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper')!;
             assert.deepEqual(
                 assets.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/1 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/4 Post', '2/4 Tag', '3/4 Tag', '4/4 Author']
             );
             const [result] = (await imported(context)).posts;
             assert.match(result.feature_image, /^__GHOST_URL__\/content\/images\//);

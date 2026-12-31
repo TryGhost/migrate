@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs';
 import {readdir, copyFile} from 'node:fs/promises';
 import fsUtils from '@tryghost/mg-fs-utils';
 import csvIngest from '@tryghost/mg-beehiiv-members';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import prettyMilliseconds from 'pretty-ms';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 const getTaskRunner = (options: Argv): TaskRunner => {
@@ -22,7 +22,7 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                     contentDir: false
                 });
 
-                task.output = `Workspace initialized at ${ctx.fileCache.cacheDir}`;
+                task.update({output: `Workspace initialized at ${ctx.fileCache.cacheDir}`});
             }
         },
         {
@@ -131,7 +131,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                         await fsUtils.zip.deleteFile(localFilePath);
                     }
 
-                    task.output = `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully written zip to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write and upload ZIP file', error});
                     throw error;
@@ -153,7 +155,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                     );
 
                     ctx.outputFiles = csvFiles.map(f => join(csvFinalPath, f));
-                    task.output = `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully wrote ${csvFiles.length} CSV file(s) to ${csvFinalPath} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push({message: 'Failed to write CSV files to output path', error});
                     throw error;
@@ -195,7 +199,9 @@ const getTaskRunner = (options: Argv): TaskRunner => {
                         await ctx.fileCache.deleteFileOrDir(localFilePath);
                     }
 
-                    task.output = `Successfully written output to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`;
+                    task.update({
+                        output: `Successfully written output to ${ctx.outputFile.path} in ${prettyMilliseconds(Date.now() - timer)}`
+                    });
                 } catch (error) {
                     ctx.errors.push('Failed to write and upload output file', error);
                     throw error;
@@ -216,8 +222,7 @@ const getTaskRunner = (options: Argv): TaskRunner => {
         }
     ];
 
-    // Configure a new Listr task manager, we can use different renderers for different configs
-    return makeTaskRunner(tasks, Object.assign({topLevel: true}, options));
+    return makeTaskRunner(tasks, options);
 };
 
 export default {

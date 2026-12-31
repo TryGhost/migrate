@@ -6,11 +6,11 @@ import {MigrateContext} from '@tryghost/mg-context';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {ingest, map} from '@tryghost/mg-curated-export';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {Readable} from 'node:stream';
 import type {MappingSummary} from '@tryghost/mg-context';
 import type {CuratedOptions} from '@tryghost/mg-curated-export';
+import {makeTaskRunner} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type TaskWrapper = Parameters<Task['task']>[1];
@@ -89,22 +89,17 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
         {
             title: 'Fetching content',
             task: async (ctx: CuratedContext, task: TaskWrapper) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Reading ${options.pathToZip}`;
-                        // The export's images are written into the workspace as they are read.
-                        await ingest(options.pathToZip, ctx.migrateContext, {
-                            replace: Boolean(options.rereadSource),
-                            fileCache: ctx.fileCache
-                        });
-                    } else {
-                        task.output = 'Reading stored Curated content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Reading ${options.pathToZip}`});
+                    // The export's images are written into the workspace as they are read.
+                    await ingest(options.pathToZip, ctx.migrateContext, {
+                        replace: Boolean(options.rereadSource),
+                        fileCache: ctx.fileCache
+                    });
+                } else {
+                    task.update({output: 'Reading stored Curated content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -130,7 +125,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected Curated issue was invalid. See the migration report.');
                 }
@@ -229,7 +224,7 @@ const getTaskRunner = (suppliedOptions: Argv): TaskRunner => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: Partial<CuratedContext> = {errors: [], warnings: []}) => {
         let succeeded = false;

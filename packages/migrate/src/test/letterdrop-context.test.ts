@@ -9,6 +9,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/letterdrop.js';
 import command from '../commands/letterdrop.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const TOKEN = 'test-token';
 const SITE = 'https://example.com';
@@ -135,10 +136,10 @@ describe('Letterdrop context pipeline', () => {
                 ]
             ]);
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 20, addPrimaryTag: 'Newsletter'});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 20, addPrimaryTag: 'Newsletter'});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content');
-            assert.equal(fetching!.isCompleted(), true);
+            assert.equal(fetching!.status, 'completed');
             assert.equal(fetching!.output, null);
             closed(first);
             assert.deepEqual(requests, [0, 20]);
@@ -185,7 +186,7 @@ describe('Letterdrop context pipeline', () => {
             // A second run maps the stored records again; the API is no longer reachable.
             nock.cleanAll();
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, addPrimaryTag: 'Rerun'});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, addPrimaryTag: 'Rerun'});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.deepEqual(reused.summary, {selected: 22, imported: 21, skipped: 1});
@@ -251,9 +252,9 @@ describe('Letterdrop context pipeline', () => {
             closed(invalid);
 
             const failed: any = {};
-            const runner = source.getTaskRunner({...fx.options, apiToken: 'wrong-token', rereadSource: true});
+            const runner = recordRunner(source, {...fx.options, apiToken: 'wrong-token', rereadSource: true});
             await assert.rejects(runner.run(failed), /page 1: 401 Invalid API key/);
-            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             const failedReport = JSON.parse(await readFile(failed.failedReport, 'utf8'));
             assert.equal(JSON.stringify(failedReport).includes('wrong-token'), false);
             closed(failed);
@@ -306,13 +307,13 @@ describe('Letterdrop context pipeline', () => {
                 .get('/photo.jpg')
                 .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
                 assets!.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/1 Post', '1/2 Tag', '2/2 Tag', '1/1 Author']
+                ['1/4 Post', '2/4 Tag', '3/4 Tag', '4/4 Author']
             );
             const entries = zipEntries(context.outputFile.path);
             const [result] = entries['ghost-import.json'].data.posts;

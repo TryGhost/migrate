@@ -8,7 +8,7 @@ import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/substack-members.js';
 import command from '../commands/substack-members.js';
 
-/** A listr context, as these tests read it back after a run. */
+/** A run's context, as these tests read it back after a run. */
 type Ctx = Record<string, any>;
 
 const SIGNUPS = `email,active_subscription,expiry,email_disabled,prefer_digests,created_at

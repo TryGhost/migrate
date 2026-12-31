@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {toGhostJSON} from '@tryghost/mg-json';
 import linkFixer from '../lib/LinkFixer.js';
 import type {FixablePost, FixTask, FixTaskWrapper} from '../lib/LinkFixer.js';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Queue} from '@tryghost/mg-queue';
 
 const fixtures = fileURLToPath(new URL('../../src/test/fixtures/', import.meta.url));
 const loadFixture = (name: string) => JSON.parse(readFileSync(join(fixtures, name), 'utf8'));
@@ -46,8 +46,8 @@ const getPosts = async (options: {datedPermalinks?: string; lexical?: boolean} =
 
     let tasks = ctx.linkFixer.fix(ctx, [] as unknown as FixTaskWrapper) as FixTask[];
 
-    const doTasks = makeTaskRunner(tasks, {renderer: 'silent'});
-    await doTasks.run();
+    const {errors} = await new Queue({concurrency: 3}).run(tasks);
+    assert.deepEqual(errors, []);
 
     return ctx.result.data.posts;
 };

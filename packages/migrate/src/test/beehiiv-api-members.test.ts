@@ -124,6 +124,31 @@ describe('beehiiv API members pipeline', () => {
         }
     });
 
+    it('stops when a page of subscriptions fails, rather than writing the members it has', async () => {
+        nock.cleanAll();
+        nock('https://api.beehiiv.com')
+            .get(`/v2/publications/${PUB}`)
+            .query(true)
+            .reply(200, {data: {stats: {active_subscriptions: 2}}})
+            .get(`/v2/publications/${PUB}/subscriptions`)
+            .query(({cursor}) => !cursor)
+            .reply(200, {data: [SUBSCRIPTIONS[0]], has_more: true, next_cursor: 'next'})
+            .get(`/v2/publications/${PUB}/subscriptions`)
+            .query(({cursor}) => cursor === 'next')
+            .reply(500);
+        const fx = await setup();
+        try {
+            await assert.rejects(run(fx.options), /Request failed: 500/);
+            const files = await readdir(fx.directory, {recursive: true});
+            assert.deepEqual(
+                files.filter(name => /\.(csv|zip)$/.test(name)),
+                []
+            );
+        } finally {
+            await rm(fx.directory, {recursive: true, force: true});
+        }
+    });
+
     it('skips empty member types, names the cache after the publication and clears it without --cache', async () => {
         const fx = await setup();
         try {

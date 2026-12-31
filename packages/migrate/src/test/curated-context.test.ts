@@ -11,6 +11,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import source from '../sources/curated.js';
 import command from '../commands/curated.js';
 import type {Argv, CommandOption, Sywac} from '../lib/types.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 /** Parsed JSON and migration contexts, which the tests inspect loosely. */
 type Json = Record<string, any>;
@@ -136,10 +137,10 @@ describe('Curated context pipeline', () => {
         const fx = await setup([issue(12), issue(13), issue(15, {url: undefined})]);
         try {
             const first: Json = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 1});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 1});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content')!;
-            assert.equal(fetching.isCompleted(), true);
+            assert.equal(fetching.status, 'completed');
             assert.equal(fetching.output, null);
             closed(first);
             assert.deepEqual(first.summary, {selected: 3, imported: 2, skipped: 1});
@@ -185,7 +186,7 @@ describe('Curated context pipeline', () => {
             // A second run maps the stored records again, even when the export has gone.
             await rm(fx.pathToZip);
             const reused: Json = {};
-            const reusedRunner = source.getTaskRunner({...fx.options, zip: false, tag: false});
+            const reusedRunner = recordRunner(source, {...fx.options, zip: false, tag: false});
             await reusedRunner.run(reused);
             assert.equal(reusedRunner.tasks.find(task => task.title === 'Fetching content')!.output, null);
             assert.equal(reused.summary.imported, 2);
@@ -204,9 +205,9 @@ describe('Curated context pipeline', () => {
 
             // --rereadSource reads the export again and replaces the stored source.
             const missing: Json = {};
-            const missingRunner = source.getTaskRunner({...fx.options, zip: false, rereadSource: true});
+            const missingRunner = recordRunner(source, {...fx.options, zip: false, rereadSource: true});
             await assert.rejects(missingRunner.run(missing), /Unable to read zip file/);
-            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(missingRunner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             assert.ok((await stat(missing.failedReport)).size > 0);
             closed(missing);
             await writeExport(fx.pathToZip, [issue(20), issue(21)]);

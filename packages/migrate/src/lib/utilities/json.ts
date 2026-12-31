@@ -1,8 +1,10 @@
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
+import {Subtasks} from '@tryghost/mg-queue';
+import type {TaskContext} from '@tryghost/mg-queue';
 import mgHtmlLexical from '@tryghost/mg-html-lexical';
 import fsUtils from '@tryghost/mg-fs-utils';
 import {slugify} from '@tryghost/string';
 import {hydrate} from '@tryghost/mg-json';
+import {makeTaskRunner} from './task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../types.js';
 
 type JsonTaskType = 'html' | 'slugify' | 'email';
@@ -35,6 +37,33 @@ function findResourceRoot(ctx: RunContext): ResourceRoot {
     return ctx.result;
 }
 
+/** Process each resource, leaving any that fail as they were rather than stopping. Names the first few that failed. */
+const createSubtasks = (tasks: {title?: string; task: () => void | Promise<void>}[], step: TaskContext): Subtasks => {
+    const failed: string[] = [];
+    return new Subtasks(
+        tasks.map(({title = 'Untitled', task}) => ({
+            title,
+            task: async progress => {
+                try {
+                    await task();
+                } catch (error) {
+                    failed.push(title);
+                    progress.update({title: `${title} (failed)`, output: (error as Error).message});
+                }
+            }
+        })),
+        {
+            concurrency: 3,
+            after: async () => {
+                if (failed.length > 0) {
+                    const more = failed.length > 5 ? ', …' : '';
+                    step.update({output: `${failed.length} failed: ${failed.slice(0, 5).join(', ')}${more}`});
+                }
+            }
+        }
+    );
+};
+
 const jsonTasks = {
     html: (options: Argv) => {
         let title = 'Convert HTML -> Lexical';
@@ -46,10 +75,10 @@ const jsonTasks = {
         return {
             // @TODO don't duplicate this with medium
             title: title,
-            task: (ctx: RunContext) => {
+            task: (ctx: RunContext, task: TaskContext) => {
                 try {
                     let tasks = mgHtmlLexical.convert(ctx, options.htmlCard);
-                    return makeTaskRunner(tasks, options);
+                    return createSubtasks(tasks, task);
                 } catch (error) {
                     ctx.errors.push(error);
                     throw error;
@@ -61,7 +90,7 @@ const jsonTasks = {
         return {
             // @TODO don't duplicate this!
             title: 'Add valid slugs',
-            task: (ctx: RunContext) => {
+            task: (ctx: RunContext, task: TaskContext) => {
                 try {
                     // @TODO: clean this up!
                     let root = findResourceRoot(ctx);
@@ -95,7 +124,7 @@ const jsonTasks = {
                         };
                     });
 
-                    return makeTaskRunner(tasks, options);
+                    return createSubtasks(tasks, task);
                 } catch (error) {
                     ctx.errors.push(error);
                     throw error;
@@ -106,7 +135,7 @@ const jsonTasks = {
     email: (options: Argv) => {
         return {
             title: 'Add fake email addresses, where they are missing',
-            task: (ctx: RunContext) => {
+            task: (ctx: RunContext, task: TaskContext) => {
                 try {
                     // @TODO: clean this up!
                     let root = findResourceRoot(ctx);
@@ -121,7 +150,7 @@ const jsonTasks = {
                         };
                     });
 
-                    return makeTaskRunner(tasks, options);
+                    return createSubtasks(tasks, task);
                 } catch (error) {
                     ctx.errors.push(error);
                     throw error;
@@ -157,7 +186,7 @@ const getTaskRunner = (type: JsonTaskType, pathToJSON: string, options: Argv): T
         }
     });
 
-    return makeTaskRunner(tasks, Object.assign({topLevel: true}, options));
+    return makeTaskRunner(tasks, options);
 };
 
 export default getTaskRunner;

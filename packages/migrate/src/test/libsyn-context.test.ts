@@ -9,6 +9,7 @@ import fsUtils from '@tryghost/mg-fs-utils';
 import {ui} from '@tryghost/pretty-cli';
 import source from '../sources/libsyn.js';
 import command from '../commands/libsyn.js';
+import {recordRunner} from './helpers/record-runner.js';
 
 const SITE = 'https://example.com';
 
@@ -140,10 +141,10 @@ describe('Libsyn context pipeline', () => {
                 ])
             );
             const first: any = {};
-            const runner = source.getTaskRunner({...fx.options, postsPerFile: 2, addTag: 'Podcast'});
+            const runner = recordRunner(source, {...fx.options, postsPerFile: 2, addTag: 'Podcast'});
             await runner.run(first);
             const fetching = runner.tasks.find(task => task.title === 'Fetching content');
-            assert.equal(fetching!.isCompleted(), true);
+            assert.equal(fetching!.status, 'completed');
             assert.equal(fetching!.output, null);
             closed(first);
             assert.deepEqual(requests, [`${SITE}/rss/?include-libsyn-metadata=true`]);
@@ -197,7 +198,7 @@ describe('Libsyn context pipeline', () => {
             // A second run maps the stored feed again; the site is no longer reachable.
             nock.cleanAll();
             const reused: any = {};
-            const reusedRunner = source.getTaskRunner({
+            const reusedRunner = recordRunner(source, {
                 ...fx.options,
                 zip: false,
                 useFeedCategories: false,
@@ -270,9 +271,9 @@ describe('Libsyn context pipeline', () => {
 
             libsyn('Not found', {status: 404});
             const failed: any = {};
-            const runner = source.getTaskRunner({...fx.options, rereadSource: true});
+            const runner = recordRunner(source, {...fx.options, rereadSource: true});
             await assert.rejects(runner.run(failed), /Could not fetch the Libsyn feed .+: 404/);
-            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.hasFailed(), true);
+            assert.equal(runner.tasks.find(task => task.title === 'Fetching content')!.status, 'failed');
             const failedReport = JSON.parse(await readFile(failed.failedReport, 'utf8'));
             assert.equal(failedReport.summary.status, 'failed');
             closed(failed);
@@ -327,13 +328,13 @@ describe('Libsyn context pipeline', () => {
                 .get('/photo.jpg')
                 .reply(200, imageBytes, {'Content-Type': 'image/jpeg'});
             const context: any = {};
-            const runner = source.getTaskRunner({...fx.options, scrape: ['assets']});
+            const runner = recordRunner(source, {...fx.options, scrape: ['assets']});
             await runner.run(context);
             assert.ok(image.isDone());
             const assets = runner.tasks.find(task => task.title === 'Fetch images via AssetScraper');
             assert.deepEqual(
                 assets!.subtasks.map(subtask => subtask.title!.split(': ', 2).join(' ')),
-                ['1/1 Post', '1/4 Tag', '2/4 Tag', '3/4 Tag', '4/4 Tag', '1/1 Author']
+                ['1/6 Post', '2/6 Tag', '3/6 Tag', '4/6 Tag', '5/6 Tag', '6/6 Author']
             );
             const entries = zipEntries(context.outputFile.path);
             const [result] = entries['ghost-import.json'].data.posts;

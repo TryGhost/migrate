@@ -1,4 +1,5 @@
 import {slugify} from '@tryghost/string';
+import type {Task} from '@tryghost/mg-queue';
 import type {BeehiivSegmentMemberships, BeehiivSubscription, GhostMemberObject, MappedMembers} from './types.js';
 
 const extractName = (customFields: Array<{name: string; value: string}>): string | null => {
@@ -98,10 +99,10 @@ const mapSubscriptions = (
 };
 
 export const mapMembersTasks = (options: any, ctx: any) => {
-    const tasks = [
+    const tasks: Task[] = [
         {
             title: 'Mapping subscriptions to Ghost member format',
-            task: async (_: any, task: any) => {
+            task: async progress => {
                 try {
                     const subscriptions: BeehiivSubscription[] = ctx.result.subscriptions || [];
                     const segmentMemberships: BeehiivSegmentMemberships = ctx.result.segmentMemberships || {};
@@ -110,10 +111,10 @@ export const mapMembersTasks = (options: any, ctx: any) => {
                     const freeCount = ctx.result.members.free.length;
                     const paidCount = ctx.result.members.paid.length;
 
-                    task.output = `Mapped ${freeCount} free and ${paidCount} paid members`;
+                    progress.update({output: `Mapped ${freeCount} free and ${paidCount} paid members`});
                 } catch (error) {
                     const errorMessage = error instanceof Error ? error.message : String(error);
-                    task.output = errorMessage;
+                    progress.update({output: errorMessage});
                     throw error;
                 }
             }

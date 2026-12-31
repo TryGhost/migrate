@@ -31,8 +31,9 @@ const tasks: Task[] = [
     },
     {
         title: 'Download image 4',
-        task: async () => {
+        task: async (ctx) => {
             await delay(80);
+            ctx.update({output: '120 KB'});
         }
     }
 ];

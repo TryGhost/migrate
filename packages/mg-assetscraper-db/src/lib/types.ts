@@ -221,3 +221,13 @@ export interface FailedDownload {
     url: string;
     error: string;
 }
+
+// ============================================================================
+// Listr Task
+// ============================================================================
+
+/** A task for Listr, from the deprecated `getTasks`. */
+export interface AssetListrTask {
+    title: string;
+    task(ctx: unknown, task: {output?: any}): Promise<void>;
+}

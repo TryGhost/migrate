@@ -18,7 +18,7 @@ Resolve repository paths from this skill's directory with `../../../`. Follow th
 
 ## Plan the change set
 
-Each source keeps its own complete task runner in `packages/migrate/sources/<source>.js`, written out in full. Do not create a shared runner helper module; copy the generic steps from `wp-xml.js` or `wp-api.js` and adapt them in place.
+Each source keeps its own complete task runner in `packages/migrate/sources/<source>.js`, written out in full. Only running the tasks and scraping posts are shared (`makeTaskRunner` and `scrapePosts` in `lib/utilities/task-runner.ts`); copy the other generic steps from `wp-xml.js` or `wp-api.js` and adapt them in place.
 
 Put shared code where it belongs, and split the work into commits that each build and pass on their own, in this order:
 
@@ -112,7 +112,7 @@ Use bounded entity iterators. `forEachPost()`/`forEachTag()`/`forEachAuthor()` s
 - Scrape per post with `webScraper.scrapeUrl(url, scrapeConfig.posts, post.ghostId, wait)`, reading the original URL from the post's source record. Skip drafts and catch only `errorType === 'ScrapeError'` as an `operation:warning`. Store the response on `post.webscrapeData`, then run the post processor on a copy; pass `{html: post.get('html')}` as its data argument if it uses the post body. Set only schema fields with nonempty values.
 - Use AssetScraper with `retainFailures: false`, `strictErrors: true`, and `onFailure` writing an `operation:warning` diagnostic.
 - Fix links with `linkFixer.fixPost(post, url => context.findLink(url))`. Export HTML; Ghost's importer converts it, so remove `--fallBackHTMLCard`.
-- Show progress as counted sub-tasks, not one listr task per item. Listr tasks for every post hold memory until the step ends. Return `task.newListr([...], {concurrent: false, exitOnError: true})` with a `Posts (n/total)` sub-task for scraping and `Posts`/`Tags`/`Authors` sub-tasks for assets. Take totals from `db.stmts.countPosts`/`countUsedTags`/`countUsedAuthors`, set the item being processed as `subtask.output`, and clear it with `null` on success. Don't push to `ctx.errors` in runners that don't create it.
+- Show progress with `mg-queue`: return `scrapePosts(context, task, scrape)` for scraping, which has a sub-task for each post and saves it, and `assetScraper.processContext(context, task)` for assets. Both read items as the queue reaches them, so memory stays bounded. Return `new Subtasks(...)` for other lists. Set a message with `task.update({output})`. A step's error message is shown for you, so don't catch errors only to display them. Don't push to `ctx.errors` in runners that don't create it.
 
 Export with `writeGhostJsonStream()` into a `mkdtemp` staging directory under the cache's `tmpDir` (`filename: 'ghost-import'`, `batchSize: options.postsPerFile`, default 2,000). After it succeeds, remove only the source's own stale `ghost-import*.json` files from `zipDir` and move the staged files in. Set `ctx.warningCount = context.countWarnings()`.
 

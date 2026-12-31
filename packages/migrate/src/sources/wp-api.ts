@@ -9,10 +9,11 @@ import MgWebScraper from '@tryghost/mg-webscraper';
 import MgAssetScraper from '@tryghost/mg-assetscraper-db';
 import MgLinkFixer from '@tryghost/mg-linkfixer';
 import fsUtils from '@tryghost/mg-fs-utils';
-import {makeTaskRunner} from '@tryghost/listr-smart-renderer';
 import {discover, ingest, map, wpCDNToLocal} from '@tryghost/mg-wp-api';
 import {streamGhostUsers, GhostUserFetchError} from '@tryghost/mg-ghost-authors';
 import type {DiscoverResult, WpApiOptions} from '@tryghost/mg-wp-api';
+import type {TaskContext} from '@tryghost/mg-queue';
+import {makeTaskRunner, scrapePosts} from '../lib/utilities/task-runner.js';
 import type {Argv, RunContext, Task, TaskRunner} from '../lib/types.js';
 
 type FileCache = InstanceType<typeof fsUtils.FileCache>;
@@ -34,7 +35,7 @@ interface WpApiSourceOptions extends WpApiOptions {
     batch: number;
 }
 
-/** What the WordPress API tasks store on the listr context as they run. */
+/** What the WordPress API tasks store on the shared context as they run. */
 interface WpApiContext extends RunContext {
     options: Argv;
     fileCache: FileCache;
@@ -232,40 +233,35 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                 }
                 ctx.linkFixer = new MgLinkFixer();
                 if (options.batch > 0) {
-                    task.title += ` batch ${ctx.fileCache.batchName}`;
+                    task.update({title: `Initializing batch ${ctx.fileCache.batchName}`});
                 }
             }
         },
         {
             title: 'Fetching content',
             task: async (ctx: WpApiContext, task) => {
-                try {
-                    if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
-                        task.output = `Discovering content at ${options.url}`;
-                        await ingest(options.url, ctx.migrateContext, {
-                            replace: Boolean(options.rereadSource),
-                            batch: options.batch,
-                            limit: options.limit,
-                            cpt: options.cpt,
-                            postsBefore: options.postsBefore,
-                            postsAfter: options.postsAfter,
-                            updatedAfter: options.updatedAfter,
-                            maxPosts: options.maxPosts,
-                            trustSelfSignedCert: options.trustSelfSignedCert,
-                            apiUser: ctx.apiUser,
-                            usersJSON: ctx.usersJSON,
-                            onProgress: (title: string) => {
-                                task.output = title;
-                            }
-                        });
-                    } else {
-                        task.output = 'Reading stored WordPress content';
-                    }
-                    task.output = null;
-                } catch (error) {
-                    task.output = (error as Error).message;
-                    throw error;
+                if (!ctx.migrateContext.sources.hasCompletedIngestion || options.rereadSource) {
+                    task.update({output: `Discovering content at ${options.url}`});
+                    await ingest(options.url, ctx.migrateContext, {
+                        replace: Boolean(options.rereadSource),
+                        batch: options.batch,
+                        limit: options.limit,
+                        cpt: options.cpt,
+                        postsBefore: options.postsBefore,
+                        postsAfter: options.postsAfter,
+                        updatedAfter: options.updatedAfter,
+                        maxPosts: options.maxPosts,
+                        trustSelfSignedCert: options.trustSelfSignedCert,
+                        apiUser: ctx.apiUser,
+                        usersJSON: ctx.usersJSON,
+                        onProgress: (title: string) => {
+                            task.update({output: title});
+                        }
+                    });
+                } else {
+                    task.update({output: 'Reading stored WordPress content'});
                 }
+                task.update({output: null});
             }
         },
         {
@@ -291,7 +287,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                     }
                 }
                 ctx.summary = await map(options, ctx.migrateContext, {fileCache: ctx.fileCache, ghostUsers: users()});
-                task.output = `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`;
+                task.update({output: `${ctx.summary.imported} imported, ${ctx.summary.skipped} skipped`});
                 if (ctx.summary.skipped > 0 && ctx.summary.imported === 0) {
                     throw new Error('Every selected WordPress item was invalid. See the migration report.');
                 }
@@ -301,13 +297,13 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
             title: 'Fetch missing data via WebScraper',
             skip: (ctx: WpApiContext) => !ctx.allowScrape.web,
             task: (ctx: WpApiContext, task) => {
-                const scrape = async (post: PostContext, subtask: {output: unknown}) => {
+                const scrape = async (post: PostContext, subtask: TaskContext) => {
                     if (post.get('status') === 'draft') {
                         return;
                     }
                     // Fetch failures are optional; setter/processor errors are not.
                     const url = JSON.parse(ctx.migrateContext.sources.get('content', post.lookupKey!)!.content).link;
-                    subtask.output = url;
+                    subtask.update({output: url});
                     let response;
                     try {
                         response = await ctx.webScraper.scrapeUrl(
@@ -333,28 +329,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
                         }
                     }
                 };
-                // One counted sub-task rather than one per post, so memory does not grow with the site.
-                return task.newListr(
-                    [
-                        {
-                            title: 'Posts',
-                            task: async (_ctx, subtask) => {
-                                let processed = 0;
-                                const total = ctx.migrateContext.db.stmts.countPosts.get()!.count;
-                                subtask.title = `Posts (${processed}/${total})`;
-                                await ctx.migrateContext.forEachPost(
-                                    async post => {
-                                        await scrape(post, subtask);
-                                        subtask.title = `Posts (${++processed}/${total})`;
-                                    },
-                                    {batchSize: 25}
-                                );
-                                subtask.output = null;
-                            }
-                        }
-                    ],
-                    {concurrent: false, exitOnError: true}
-                );
+                return scrapePosts(ctx.migrateContext, task, scrape);
             }
         },
         {
@@ -455,7 +430,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
             }
         }
     ];
-    const runner = makeTaskRunner(tasks, {...options, topLevel: true});
+    const runner = makeTaskRunner(tasks, options);
     const run = runner.run.bind(runner);
     runner.run = async (context: RunContext = {errors: [], warnings: []}) => {
         let succeeded = false;
@@ -495,7 +470,7 @@ const getFullTaskRunner = (suppliedOptions: Argv) => {
 
 const getTaskRunner = (options: Argv): TaskRunner => {
     if (options.info) {
-        return makeTaskRunner(getInfoTaskList(options), {...options, topLevel: true});
+        return makeTaskRunner(getInfoTaskList(options), options);
     }
     return getFullTaskRunner(options);
 };

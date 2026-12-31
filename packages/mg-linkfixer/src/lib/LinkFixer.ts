@@ -48,12 +48,12 @@ export interface FixContext {
     errors: unknown[];
 }
 
-/** The listr task passed to `fix()`. */
+/** The running task, passed to `fix()` so it can be skipped. */
 export interface FixTaskWrapper {
     skip(message: string): void;
 }
 
-/** A listr task returned by `fix()`. */
+/** A task returned by `fix()`, for `@tryghost/mg-queue`. */
 export interface FixTask {
     title: string;
     task: () => Promise<void>;

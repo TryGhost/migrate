@@ -16,7 +16,7 @@ const convert = (ctx: any, htmlCard: boolean) => {
         posts = res.db[0].data.posts;
     }
 
-    // TODO: Add listr tasks types
+    // TODO: Add mg-queue task types
     let tasks: any = [];
 
     posts.forEach((post: postOptions) => {
