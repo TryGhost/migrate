@@ -702,8 +702,8 @@ importers:
         specifier: 4.1.0
         version: 4.1.0(bare-buffer@3.7.3)
       adm-zip:
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.7.2
+        version: 0.7.2
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
@@ -4380,8 +4380,8 @@ packages:
     resolution: {integrity: sha512-XNAb/a6TCqou+TufU8/u11HCu9x1gYvOoxLwtlXgIqmkrYQADVv6ljyW2zwiPhHz9R1gItAWpuDrdJMmrOBFEA==}
     engines: {node: '>= 16.0.0'}
 
-  adm-zip@0.7.1:
-    resolution: {integrity: sha512-VEsFPKRq+uvDP9B6nX8nbqDTUSRcskdw72bGW4QKTA6U9DYZDy0UQlSGWp81qo9u8P45F9Ikex3jKB6O+kRZlQ==}
+  adm-zip@0.7.2:
+    resolution: {integrity: sha512-CJF4QmAfkrlQOAiIspSQ7q7YKDJBRrWfl3Su+X2+icwjRR9s6n/3ImYIhKnFF8yUJM19SDEaTn0XXciQdN6bwQ==}
     engines: {node: '>=14.0'}
 
   agent-base@6.0.2:
@@ -9415,7 +9415,7 @@ snapshots:
 
   address@2.0.3: {}
 
-  adm-zip@0.7.1: {}
+  adm-zip@0.7.2: {}
 
   agent-base@6.0.2(supports-color@7.2.0):
     dependencies:
