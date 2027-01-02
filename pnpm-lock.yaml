@@ -257,7 +257,7 @@ catalogs:
       version: 7.1.2
 
 overrides:
-  glob@>=9.0.0 <=14.0.1: 15.0.14
+  glob@>=9.0.0 <=14.0.1: 15.0.20
   minimatch@>=7.0.0 <11.0.10: 11.0.28
   parse-link-header: ^2.0.0
   form-data: ^4.0.6
@@ -2665,6 +2665,9 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.14':
     resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.15':
+    resolution: {integrity: sha512-k5L4bTNYePBv0vodIwXOLYyhJRHKI+V0imNgqVNZSAPf7m7Lsrt+4LwmiPAUAkFeNl/d5/V9c59S/IPSreedNg==}
 
   '@istanbuljs/schema@0.1.6':
     resolution: {integrity: sha512-+Sg6GCR/wy1oSmQDFq4LQDAhm3ETKnorxN+y5nbLULOR3P0c14f2Wurzj3/xqPXtasLFfHd5iRFQ7AJt4KH2cw==}
@@ -5164,8 +5167,8 @@ packages:
   get-tsconfig@4.14.8:
     resolution: {integrity: sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==}
 
-  glob@15.0.14:
-    resolution: {integrity: sha512-JkjkvDiWnQ5FkEJrS8ttopgKak3MZMshiBVQBEEiisSdiw1bcE8rGmAz/WkfLXNU9XljJwpWyqvZQIlyg5YTgw==}
+  glob@15.0.20:
+    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
     engines: {node: 20 || >=22}
 
   global-directory@4.0.1:
@@ -5747,6 +5750,10 @@ packages:
     resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.33:
+    resolution: {integrity: sha512-c3tJtUdqWVMukGJK5Zuw5Ch4dWm3iUYV6+dnHEiAoXedMbXpXBJiP21ZOiUOlYQmsgvORlVZih5gVlDqGQ0ddw==}
+    engines: {node: 20 || >=22}
+
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
@@ -5940,8 +5947,8 @@ packages:
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
-  path-scurry@4.1.5:
-    resolution: {integrity: sha512-yVN2n74Tx+DidAeKDI3u4qjpzNdlbCKQOYZD9pXJ1AD2FiT/ND3t6Mgvh+bMob/wmJMvY3W2dxHHA39EYmx0NA==}
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
     engines: {node: 20 || >=22}
 
   path-type@4.0.0:
@@ -7796,6 +7803,8 @@ snapshots:
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.14': {}
+
+  '@isaacs/nonrecursive-glob-match@1.1.15': {}
 
   '@istanbuljs/schema@0.1.6': {}
 
@@ -10251,10 +10260,10 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  glob@15.0.14:
+  glob@15.0.20:
     dependencies:
-      minimatch: 11.0.28
-      path-scurry: 4.1.5
+      minimatch: 11.0.33
+      path-scurry: 4.1.8
 
   global-directory@4.0.1:
     dependencies:
@@ -11000,6 +11009,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
 
+  minimatch@11.0.33:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.15
+      brace-expansion: 5.1.6
+
   minimist@1.2.8: {}
 
   moment-timezone@0.5.48:
@@ -11325,7 +11339,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  path-scurry@4.1.5: {}
+  path-scurry@4.1.8: {}
 
   path-type@4.0.0: {}
 
@@ -11788,7 +11802,7 @@ snapshots:
   test-exclude@8.0.0:
     dependencies:
       '@istanbuljs/schema': 0.1.6
-      glob: 15.0.14
+      glob: 15.0.20
       minimatch: 11.0.28
 
   text-decoder@1.2.7:
