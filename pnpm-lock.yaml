@@ -193,11 +193,11 @@ catalogs:
       specifier: 3.4.8
       version: 3.4.8
     '@tryghost/kg-default-cards':
-      specifier: 10.3.15
-      version: 10.3.15
+      specifier: 10.3.16
+      version: 10.3.16
     '@tryghost/kg-html-to-lexical':
-      specifier: 1.4.10
-      version: 1.4.10
+      specifier: 1.4.11
+      version: 1.4.11
     '@tryghost/pretty-cli':
       specifier: 3.4.4
       version: 3.4.4
@@ -787,7 +787,7 @@ importers:
         version: 3.4.8
       '@tryghost/kg-html-to-lexical':
         specifier: 'catalog:'
-        version: 1.4.10(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))
+        version: 1.4.11(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))
     devDependencies:
       '@tryghost/listr-smart-renderer':
         specifier: workspace:*
@@ -1250,7 +1250,7 @@ importers:
     dependencies:
       '@tryghost/kg-default-cards':
         specifier: 'catalog:'
-        version: 10.3.15(supports-color@7.2.0)
+        version: 10.3.16(supports-color@7.2.0)
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.2
@@ -1306,7 +1306,7 @@ importers:
     dependencies:
       '@tryghost/kg-default-cards':
         specifier: 'catalog:'
-        version: 10.3.15(supports-color@7.2.0)
+        version: 10.3.16(supports-color@7.2.0)
       '@tryghost/mg-context':
         specifier: workspace:*
         version: link:../mg-context
@@ -4156,31 +4156,31 @@ packages:
   '@tryghost/image-transform@1.4.19':
     resolution: {integrity: sha512-5n14MnrfviTZ0TV9mVQbNZquT+cgvMKJ+iW8o0BxOXMITy6FjJH7vbCvYZGlkaV0S6XaHeI4lU6SkrDXKWHiCQ==}
 
-  '@tryghost/kg-clean-basic-html@4.3.14':
-    resolution: {integrity: sha512-KL1Ngns6xsZX0lEno6fLXfHL0K1ggrmNXDea95z2Dv8QoMZp19O68trL+h82M+08/SWl3QVxczRlrEeYd5JVMg==}
+  '@tryghost/kg-clean-basic-html@4.3.15':
+    resolution: {integrity: sha512-x8t/EzNTTWgZxXzJHxy3iJ61jfvvHLPRAAYk5zfO2PFEsGEgCnKrq0hujFi6MTpeKwx/ZFAtTWc48/JUDIf5XA==}
     engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
-  '@tryghost/kg-default-cards@10.3.15':
-    resolution: {integrity: sha512-Zy6CwNSoVHHLDZPq1azatodA4vEDxqO+xAKS+kHP8KZTG4VMwnXyABev84DTzjny1Ws8vJVJzMGN3DJtpMErow==}
+  '@tryghost/kg-default-cards@10.3.16':
+    resolution: {integrity: sha512-Pkxnqq0Yf3PyFbAGz/XTKSuf22yxnb9BDqOz5z3N1C/ci8K5JMIjjiwkAfmwUS7mVGt8/cXYAZ0Hs6RdVKbwig==}
     engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
-  '@tryghost/kg-default-nodes@2.4.5':
-    resolution: {integrity: sha512-rNKgVNp1L6BI0YZ2m3ssEf7VqbtGFVGNX7eQA4hBsY1gnxAaCovNmvKk0ngGiA29omVqDe3meYbdMfBry2vsdw==}
+  '@tryghost/kg-default-nodes@2.4.6':
+    resolution: {integrity: sha512-n+NQv2AkERZUnYhOGNLkWJnAYo3l2J6vE4HoRPxz5vC6/DcXnLiNpxPvJbeU3GsNkmJQhbhE+Omh63op5ksIHQ==}
     engines: {node: ^22.22.2 || ^24.15.0 || ^26.13.0}
 
-  '@tryghost/kg-default-transforms@1.3.13':
-    resolution: {integrity: sha512-zcdw+HVPUOb6p7s+1Nbv6ZWzhppjVr1XU1GK6Af3Kauck2GZWOA3q9jwDxNLrGPaJshSVbTjMp22WCI/r94MdA==}
+  '@tryghost/kg-default-transforms@1.3.14':
+    resolution: {integrity: sha512-aFmo6w7ALF8ol1JPWeTMdm0NvOssI/nYxh7ps6cBMXyqdhIEiqpua4S7RZmdNFuo6Lz3QMGfBdENtMy/BnzZhQ==}
 
-  '@tryghost/kg-html-to-lexical@1.4.10':
-    resolution: {integrity: sha512-xhuSfdZ1EEXIHWEyzfm5yHQu1RDUzx/1idZMHbmIcJMfCfzfYIUeQYuhIktImtoLagCoJ6HcJMuK1g/gaMmvoA==}
+  '@tryghost/kg-html-to-lexical@1.4.11':
+    resolution: {integrity: sha512-s8ub/92jvqaKA41FR6/LhyAscBlAOhlQ0/F0396VKeQDHh8HoCdtyUy5Ycwshe46QdyB6OE1K7sotSfccOkyDA==}
     engines: {node: ^22.22.2 || ^24.15.0 || ^26.13.0}
 
-  '@tryghost/kg-markdown-html-renderer@7.2.15':
-    resolution: {integrity: sha512-x1p3JVi1MWAorQRVMh6yfjvRObsORgFtt+lF4/rOPM+duYo5SB8hgrC0RahfJruo9+LJt/ve/4Y377uIwNZ73A==}
+  '@tryghost/kg-markdown-html-renderer@7.2.18':
+    resolution: {integrity: sha512-rtAjGAUX6QeBmGKPJSHpo/z+1Rr4G7Ce0l+YBG+sBzlc3cT+sOEBVr6eJIgs3HHx9bVlHKXmBH9Ius65Dapvag==}
     engines: {node: ^22.13.1 || ^24.0.0 || ^26.13.0}
 
-  '@tryghost/kg-utils@1.1.12':
-    resolution: {integrity: sha512-TKq56ZQexWnvb8zoxUN5YVfLqF5yGL5p9zTpdAuTAuk91at+eIY65eF3OQrLKu2lwdfIuJCHMK3LFsf26wRhkA==}
+  '@tryghost/kg-utils@1.1.13':
+    resolution: {integrity: sha512-rHKM66jNFw0lSfJdIH2vqO3W9+tGTq2NpW5P9OeQ3I3civL/1L6sXpIWp5O8bk+0JkphoX2494zU2r/08rjbfA==}
 
   '@tryghost/pretty-cli@3.4.4':
     resolution: {integrity: sha512-COVOD//rFUpwDqZEeToDZzKrtvT8nTI96Ai8OMN0Tow8qoHDlSia93pYaMDMrWFMg65hWKlBKf8v0K9YQAq0fw==}
@@ -5493,8 +5493,8 @@ packages:
       canvas:
         optional: true
 
-  linkify-it@5.0.2:
-    resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
+  linkify-it@5.0.5:
+    resolution: {integrity: sha512-cZMwSM3dmTyx4LasHii3h0FVzDpdTNPnFSGMzYzi9NQYyl3uIUUb/WbqlJsRqILv7YYX7YrgwzxcRY/VIXTCkQ==}
 
   linkify-it@6.1.2:
     resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
@@ -5560,8 +5560,8 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
 
-  markdown-it-footnote@4.0.0:
-    resolution: {integrity: sha512-WYJ7urf+khJYl3DqofQpYfEYkZKbmXmwxQV8c8mO/hGIhgZ1wOe7R4HLFNwqx7TjILbnC98fuyeSsin19JdFcQ==}
+  markdown-it-footnote@4.1.0:
+    resolution: {integrity: sha512-k8Te+gc5NZgjTJvJQ9P26gGNaGD3YBmFdfJPdvvgLW5S4yoBAOH2FkLUzXkZQRLYi+5A+NnR2fCrv0w4Ozl4kQ==}
 
   markdown-it-footnote@4.2.0:
     resolution: {integrity: sha512-2Tc0V5GZH8zee/jbSBDYVhGpaLzpU2YEjA6+FnRRV4uSmTphiJxRB7WyTPPqIpSqCVVA52/3XsBx2S7ZdPfEqQ==}
@@ -5581,8 +5581,8 @@ packages:
   markdown-it-sup@2.0.0:
     resolution: {integrity: sha512-5VgmdKlkBd8sgXuoDoxMpiU+BiEt3I49GItBzzw7Mxq9CxvnhE/k09HFli09zgfFDRixDQDfDxi0mgBCXtaTvA==}
 
-  markdown-it@14.3.3:
-    resolution: {integrity: sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==}
+  markdown-it@14.4.0:
+    resolution: {integrity: sha512-OXJxMvzdiUryreoW6HTXFQ2olQTn9lVt5QiPsBOa6OC/VTzvD6DWZDOHliyLBcWodVFLLt1b59mfkSkJaPD/nQ==}
     hasBin: true
 
   markdown-it@15.2.1:
@@ -9188,12 +9188,12 @@ snapshots:
       - '@types/node'
       - supports-color
 
-  '@tryghost/kg-clean-basic-html@4.3.14': {}
+  '@tryghost/kg-clean-basic-html@4.3.15': {}
 
-  '@tryghost/kg-default-cards@10.3.15(supports-color@7.2.0)':
+  '@tryghost/kg-default-cards@10.3.16(supports-color@7.2.0)':
     dependencies:
-      '@tryghost/kg-markdown-html-renderer': 7.2.15
-      '@tryghost/kg-utils': 1.1.12
+      '@tryghost/kg-markdown-html-renderer': 7.2.18
+      '@tryghost/kg-utils': 1.1.13
       '@tryghost/string': 0.3.11
       '@tryghost/url-utils': 5.5.2(supports-color@7.2.0)
       handlebars: 4.7.10
@@ -9202,33 +9202,33 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@tryghost/kg-default-nodes@2.4.5':
+  '@tryghost/kg-default-nodes@2.4.6':
     dependencies:
       '@lexical/clipboard': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
       '@lexical/selection': 0.13.1(lexical@0.13.1)
       '@lexical/utils': 0.13.1(lexical@0.13.1)
       '@tryghost/color-utils': 0.2.26
-      '@tryghost/kg-clean-basic-html': 4.3.14
-      '@tryghost/kg-markdown-html-renderer': 7.2.15
+      '@tryghost/kg-clean-basic-html': 4.3.15
+      '@tryghost/kg-markdown-html-renderer': 7.2.18
       clsx: 2.1.1
       entities: 4.5.0
       lexical: 0.13.1
       lodash: 4.18.1
       luxon: 3.7.2
 
-  '@tryghost/kg-default-transforms@1.3.13(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))':
+  '@tryghost/kg-default-transforms@1.3.14(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))':
     dependencies:
       '@lexical/list': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
       '@lexical/utils': 0.13.1(lexical@0.13.1)
-      '@tryghost/kg-default-nodes': 2.4.5
+      '@tryghost/kg-default-nodes': 2.4.6
       lexical: 0.13.1
     transitivePeerDependencies:
       - '@lexical/clipboard'
       - '@lexical/selection'
 
-  '@tryghost/kg-html-to-lexical@1.4.10(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))':
+  '@tryghost/kg-html-to-lexical@1.4.11(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))':
     dependencies:
       '@lexical/clipboard': 0.13.1(lexical@0.13.1)
       '@lexical/headless': 0.13.1(lexical@0.13.1)
@@ -9236,8 +9236,8 @@ snapshots:
       '@lexical/link': 0.13.1(lexical@0.13.1)
       '@lexical/list': 0.13.1(lexical@0.13.1)
       '@lexical/rich-text': 0.13.1(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))(@lexical/utils@0.13.1(lexical@0.13.1))(lexical@0.13.1)
-      '@tryghost/kg-default-nodes': 2.4.5
-      '@tryghost/kg-default-transforms': 1.3.13(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))
+      '@tryghost/kg-default-nodes': 2.4.6
+      '@tryghost/kg-default-transforms': 1.3.14(@lexical/clipboard@0.13.1(lexical@0.13.1))(@lexical/selection@0.13.1(lexical@0.13.1))
       jsdom: 30.1.3
       lexical: 0.13.1
     transitivePeerDependencies:
@@ -9246,11 +9246,11 @@ snapshots:
       - '@noble/hashes'
       - canvas
 
-  '@tryghost/kg-markdown-html-renderer@7.2.15':
+  '@tryghost/kg-markdown-html-renderer@7.2.18':
     dependencies:
-      '@tryghost/kg-utils': 1.1.12
-      markdown-it: 14.3.3
-      markdown-it-footnote: 4.0.0
+      '@tryghost/kg-utils': 1.1.13
+      markdown-it: 14.4.0
+      markdown-it-footnote: 4.1.0
       markdown-it-image-lazy-loading: 2.1.0
       markdown-it-lazy-headers: 0.1.3
       markdown-it-mark: 4.0.0
@@ -9258,7 +9258,7 @@ snapshots:
       markdown-it-sup: 2.0.0
       semver: 7.8.6
 
-  '@tryghost/kg-utils@1.1.12':
+  '@tryghost/kg-utils@1.1.13':
     dependencies:
       semver: 7.8.6
 
@@ -10581,7 +10581,7 @@ snapshots:
       htmlparser2: 10.1.0
       uhyphen: 0.2.0
 
-  linkify-it@5.0.2:
+  linkify-it@5.0.5:
     dependencies:
       uc.micro: 2.1.0
 
@@ -10645,7 +10645,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  markdown-it-footnote@4.0.0: {}
+  markdown-it-footnote@4.1.0: {}
 
   markdown-it-footnote@4.2.0: {}
 
@@ -10661,11 +10661,11 @@ snapshots:
 
   markdown-it-sup@2.0.0: {}
 
-  markdown-it@14.3.3:
+  markdown-it@14.4.0:
     dependencies:
       argparse: 2.0.1
       entities: 4.5.0
-      linkify-it: 5.0.2
+      linkify-it: 5.0.5
       mdurl: 2.1.0
       punycode.js: 2.3.1
       uc.micro: 2.1.0
